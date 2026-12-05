@@ -93,8 +93,13 @@ final class HelpLinks
         foreach ($items as $at => $item) {
             $heading = trim((string) ($item['heading'] ?? ''));
 
-            if (mb_strlen($heading) >= self::MIN_LENGTH) {
-                $headings[self::escaped($heading)] ??= $at + 1;
+            // ⚠️ A heading whose bytes are not UTF-8 escapes to '' (review 05.12, the twin of inBody's fix): an empty
+            // choice in the pattern matched at every word boundary, and every paragraph of the section got an empty
+            // link to that article.
+            $escaped = mb_strlen($heading) >= self::MIN_LENGTH ? self::escaped($heading) : '';
+
+            if ($escaped !== '') {
+                $headings[$escaped] ??= $at + 1;
             }
         }
 

@@ -168,3 +168,14 @@ it('keeps a paragraph whose bytes are not UTF-8 rather than emptying it', functi
 
     expect($out)->toBe("<p>Prices \xC3\x28 here</p>");
 });
+
+it('takes no heading whose bytes are not UTF-8, rather than an empty link in every paragraph', function () {
+    // Review 05.12, the twin of inBody's fix: such a heading escaped to '', and the empty choice in the
+    // pattern laid an empty link to its article at every word boundary of the section.
+    $links = app(HelpLinks::class);
+    $method = new ReflectionMethod($links, 'headings');
+
+    $headings = $method->invoke($links, [['heading' => "Pri\xC3\x28ces"], ['heading' => 'Notes']]);
+
+    expect($headings)->toBe(['Notes' => 2]);
+});
