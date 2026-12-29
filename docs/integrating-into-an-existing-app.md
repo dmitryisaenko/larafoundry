@@ -26,7 +26,7 @@ This guide is the end-to-end walkthrough for bolting `dmitryisaenko/larafoundry`
 | Socialite | `laravel/socialite ^5.0` | Google OAuth |
 | Frontend (npm) | `@inertiajs/vue3`, `vue ^3.4`, `vue-i18n ^11`, `ziggy-js ^2`, Vite, `tailwindcss ^4` | host-owned |
 
-`composer require dmitryisaenko/larafoundry` brings the PHP deps (Fortify, Sanctum, Socialite, Ziggy, `intervention/image`, `laravolt/avatar`, `spatie/laravel-activitylog`, `bacon/bacon-qr-code`, `ezyang/htmlpurifier`). The **npm** peers are yours to add.
+`composer require dmitryisaenko/larafoundry` brings the PHP deps (Fortify, Sanctum, Socialite, Ziggy, `intervention/image`, `spatie/laravel-activitylog`, `bacon/bacon-qr-code`, `ezyang/htmlpurifier`). The **npm** peers are yours to add.
 
 ---
 

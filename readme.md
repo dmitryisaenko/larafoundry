@@ -6,7 +6,7 @@ LaraFoundry is a modular SaaS foundation being extracted from [Kohana.io](https:
 
 This is built **in public** and **by extraction, not rewrite**. Each piece is pulled from battle-tested production code, modernized, hardened, covered with Pest, reviewed, and only then tagged. The README tracks what is *actually in the package*, not what is planned. See the roadmap for what's coming.
 
-**Tech stack:** Laravel 12 / 13, PHP 8.2+, Inertia 2 / 3, Vue 3, Tailwind CSS 4, Ziggy, Pest. Authentication builds on [Laravel Fortify](https://laravel.com/docs/fortify) and [Socialite](https://laravel.com/docs/socialite); the activity log builds on [spatie/laravel-activitylog](https://github.com/spatie/laravel-activitylog); the media library builds on [intervention/image](https://image.intervention.io) and [laravolt/avatar](https://github.com/laravolt/avatar); the email-template editor builds on [ezyang/htmlpurifier](https://github.com/ezyang/htmlpurifier).
+**Tech stack:** Laravel 12 / 13, PHP 8.2+, Inertia 2 / 3, Vue 3, Tailwind CSS 4, Ziggy, Pest. Authentication builds on [Laravel Fortify](https://laravel.com/docs/fortify) and [Socialite](https://laravel.com/docs/socialite); the activity log builds on [spatie/laravel-activitylog](https://github.com/spatie/laravel-activitylog); the media library builds on [intervention/image](https://image.intervention.io); the email-template editor builds on [ezyang/htmlpurifier](https://github.com/ezyang/htmlpurifier).
 
 ```bash
 composer require dmitryisaenko/larafoundry
@@ -28,6 +28,8 @@ The help reader links the articles of a section to each other as it is read, wit
 - values put into an e-mail template are text in the HTML part: a name or a company name can no longer bring a link or a heading into our letters. A host variable that carried markup on purpose is escaped too;
 - ceilings by the person: `larafoundry.tenancy.invitations_per_day` (50) and `larafoundry.auth.email_changes_per_day` (5), since each of them sends a letter to an address of the person's choice;
 - a new password ends the other sessions, one set by a letter ends them all;
+- "remember me" is kept until it is taken back on purpose: signing out of one browser no longer signs the others out (Laravel has one token for all of them), while "sign out of the other devices", a new password and a new e-mail now take it back there too, where such a device used to return by itself. The QR panel takes the box as its `remember` prop;
+- `laravolt/avatar` is gone from the dependencies: Composer refuses its 6.x releases for their advisories. The circle with initials is drawn by the core and looks the same;
 - wrong PINs count in `/pin/disable` as well, it is refused from a locked session, and a session opened by "remember me" starts locked when there is a PIN;
 - somebody let to edit roles cannot add to one a permission they do not hold; `GET /employees` asks for `company.employees.view`; the name and photo of a member who belongs to another company too can be changed only by that person;
 - every throttled route has a counter of its own. They used to share one, so a personal-data export could keep the PIN screen shut for a day.

@@ -11,9 +11,9 @@ declare(strict_types=1);
 | not portable to S3). Change `disk` to `s3` and avatars/logos move to the
 | cloud with no code change.
 |
-| Image processing (resize/variants) uses intervention/image; the default
-| placeholder avatar uses laravolt/avatar. Both require a GD or Imagick PHP
-| extension at runtime (`ext-gd` is the common choice on shared hosting).
+| Image processing (resize/variants) uses intervention/image, which requires a
+| GD or Imagick PHP extension at runtime (`ext-gd` is the common choice on
+| shared hosting). The default placeholder avatar needs neither.
 */
 
 return [

@@ -10,7 +10,7 @@ A reusable SaaS/CRM **core** for Laravel, extracted phase-by-phase from a produc
 
 - **Composer name:** `dmitryisaenko/larafoundry` · **type:** `library`
 - **Namespace:** `Dmitryisaenko\LaraFoundry\` → `src/` (PSR-4). Tests: `Dmitryisaenko\LaraFoundry\Tests\` → `tests/`.
-- **Requires:** PHP `^8.2`, Laravel `^12 || ^13`, Inertia `^2 || ^3`, Fortify, Sanctum, Socialite, Ziggy, `intervention/image`, `laravolt/avatar`, `spatie/laravel-activitylog`, `bacon/bacon-qr-code`, `ezyang/htmlpurifier`, `laravel/cashier` + `laravel/cashier-paddle` (the billing module).
+- **Requires:** PHP `^8.2`, Laravel `^12 || ^13`, Inertia `^2 || ^3`, Fortify, Sanctum, Socialite, Ziggy, `intervention/image`, `spatie/laravel-activitylog`, `bacon/bacon-qr-code`, `ezyang/htmlpurifier`, `laravel/cashier` + `laravel/cashier-paddle` (the billing module).
 - **Stack the core ships UI in:** Inertia + Vue 3 + Tailwind 4, vue-i18n, Pest.
 
 ## Golden rules

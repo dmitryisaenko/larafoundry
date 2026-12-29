@@ -36,3 +36,16 @@ it('still renders a placeholder for an empty name', function () {
 
     expect($url)->toStartWith('data:image/svg+xml;base64,');
 });
+
+it('takes the first letters of the words and writes them as text', function (string $name, string $letters) {
+    $svg = base64_decode(substr($this->generator->url($name), strlen('data:image/svg+xml;base64,')));
+
+    expect($svg)->toContain('fill="#CCCCCC"')->toContain(">{$letters}</text>")
+        ->and(simplexml_load_string($svg))->not->toBeFalse();
+})->with([['Ада Лавлейс Кінг', 'АЛ'], ['Дмитро', 'Дм'], ['joe.doe@x.test', 'jd'], ['  Ї ', 'Ї'], ['', '?'], ['<b> &x', '&lt;&amp;']]);
+
+it('draws the size and the shape asked for', function () {
+    $svg = base64_decode(substr($this->generator->url('Ada', ['size' => 40, 'shape' => 'square', 'chars' => 1]), strlen('data:image/svg+xml;base64,')));
+
+    expect($svg)->toContain('viewBox="0 0 40 40"')->toContain('<rect')->toContain('>A</text>')->not->toContain('<circle');
+});

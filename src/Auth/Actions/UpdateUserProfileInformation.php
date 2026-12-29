@@ -6,6 +6,7 @@ namespace Dmitryisaenko\LaraFoundry\Auth\Actions;
 
 use Dmitryisaenko\LaraFoundry\Auth\Events\ProfileUpdated;
 use Dmitryisaenko\LaraFoundry\Auth\Support\SessionInvalidator;
+use Dmitryisaenko\LaraFoundry\Auth\Support\StaySignedIn;
 use Dmitryisaenko\LaraFoundry\Auth\Support\VisitorStatus;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\Eloquent\Model;
@@ -147,6 +148,7 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
         ]))->save();
 
         SessionInvalidator::invalidateOthers($user, app('session.store')->getId());
+        StaySignedIn::nowhereElse($user);
 
         // Registered drives Laravel's SendEmailVerificationNotification listener,
         // so the new address gets a verification mail exactly as at sign-up.

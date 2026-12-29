@@ -93,7 +93,8 @@ class QrLoginController extends Controller
         // Log into the stateful web guard explicitly (not the default guard):
         // the poll request rides the web session, and being explicit keeps this
         // correct even when another guard is the configured default.
-        Auth::guard('web')->login($user);
+        // `remember` is the box of the sign-in screen, sent by the panel with every poll.
+        Auth::guard('web')->login($user, $request->boolean('remember'));
 
         $signInRequest->delete();
         $request->session()->forget(['larafoundry_qr_id']);

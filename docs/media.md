@@ -5,8 +5,8 @@ logos and (later) host documents all travel the same disk-agnostic path instead
 of hardcoding `public_path()`. Every write goes through the `MediaStorage`
 contract onto a configured disk, so pointing that config at `s3` moves uploads to
 the cloud with no call-site change. Image processing uses intervention/image and
-the default placeholder avatar uses laravolt/avatar, rendered inline so a missing
-avatar stores no file.
+the default placeholder avatar (a circle with initials) is drawn by the core inline, so
+a missing avatar stores no file.
 
 This is the current, accurate reference for the shipped package.
 
@@ -22,8 +22,8 @@ This is the current, accurate reference for the shipped package.
 ## Install
 
 The media library ships with the core package; there is nothing extra to require
-beyond the package itself (intervention/image and laravolt/avatar come in as
-dependencies). Image processing needs a GD or Imagick PHP extension at runtime,
+beyond the package itself (intervention/image comes in as a
+dependency). Image processing needs a GD or Imagick PHP extension at runtime,
 but only when an image is actually uploaded - the default initials avatar needs
 neither.
 
@@ -201,9 +201,9 @@ call it.
 |--------|-----------|---------|
 | `url` | `url(string $seed, array $options = []): string` | A renderable URL (an inline SVG `data:` URI by default) derived from the seed. `$options`: `size`, `shape`, `chars` overrides. |
 
-`InitialsAvatarGenerator` builds the SVG via laravolt's `toSvg()` (pure string
-building, no image extension), base64-encodes it into a data URI, and picks a
-deterministic colour from the seed so the same name always renders identically.
+`InitialsAvatarGenerator` builds the SVG itself (pure string building, no image
+extension; until v0.60.3 it was laravolt/avatar) and base64-encodes it into a data
+URI, so the same name always renders identically.
 
 ### `LaraFoundryMedia` (URL resolution helper)
 

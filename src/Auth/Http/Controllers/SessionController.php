@@ -6,6 +6,7 @@ namespace Dmitryisaenko\LaraFoundry\Auth\Http\Controllers;
 
 use Dmitryisaenko\LaraFoundry\Auth\Models\UserSession;
 use Dmitryisaenko\LaraFoundry\Auth\Support\SessionInvalidator;
+use Dmitryisaenko\LaraFoundry\Auth\Support\StaySignedIn;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -40,6 +41,7 @@ class SessionController extends Controller
         }
 
         SessionInvalidator::invalidateOthers($user, $request->session()->getId());
+        StaySignedIn::nowhereElse($user);
 
         return back()->with('status', __('larafoundry::auth.sessions.others_logged_out'));
     }
@@ -66,6 +68,8 @@ class SessionController extends Controller
         }
 
         SessionInvalidator::invalidateOne($user, $session);
+        // The token is one for all: the devices left alone sign in once more too, when their sessions end.
+        StaySignedIn::nowhereElse($user);
 
         return back()->with('status', __('larafoundry::profile.sessions.revoked'));
     }

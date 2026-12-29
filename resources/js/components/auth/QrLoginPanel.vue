@@ -19,6 +19,7 @@
  *  - pollIntervalMs {number} poll cadence (from config via shared prop)
  *  - active {boolean} whether the QR tab is showing — gates polling so a hidden
  *    panel does not hit the backend.
+ *  - remember {boolean} the "remember me" box of the screen the panel stands on.
  */
 import { onBeforeUnmount, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
@@ -26,6 +27,7 @@ import { router } from '@inertiajs/vue3';
 const props = defineProps({
     pollIntervalMs: { type: Number, default: 2000 },
     active: { type: Boolean, default: true },
+    remember: { type: Boolean, default: false },
 });
 
 const qrCode = ref(null);
@@ -42,7 +44,7 @@ function xsrfToken() {
     return match ? decodeURIComponent(match[1]) : '';
 }
 
-async function post(name) {
+async function post(name, body = {}) {
     const response = await fetch(route(name), {
         method: 'POST',
         headers: {
@@ -52,6 +54,7 @@ async function post(name) {
             'X-Requested-With': 'XMLHttpRequest',
         },
         credentials: 'same-origin',
+        body: JSON.stringify(body),
     });
 
     if (!response.ok) {
@@ -83,7 +86,7 @@ async function generate({ isRetry = false } = {}) {
 
 async function poll() {
     try {
-        const data = await post('larafoundry.qr.poll');
+        const data = await post('larafoundry.qr.poll', { remember: props.remember });
         if (data.result) {
             stopPolling();
             router.visit('/');

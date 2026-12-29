@@ -24,7 +24,6 @@
         "laravel/fortify": "^1.25 || ^2.0",
         "laravel/sanctum": "^4.0",
         "laravel/socialite": "^5.0",
-        "laravolt/avatar": "^6.0",
         "spatie/laravel-activitylog": "^4.12",
         "tightenco/ziggy": "^2.0"
     },

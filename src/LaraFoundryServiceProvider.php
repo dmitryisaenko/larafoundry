@@ -17,6 +17,7 @@ use Dmitryisaenko\LaraFoundry\Auth\Actions\UpdateUserPassword;
 use Dmitryisaenko\LaraFoundry\Auth\Actions\UpdateUserProfileInformation;
 use Dmitryisaenko\LaraFoundry\Auth\Contracts\DeviceFingerprintResolver;
 use Dmitryisaenko\LaraFoundry\Auth\Events\AdminAccessAttemptFailed;
+use Dmitryisaenko\LaraFoundry\Auth\Http\Controllers\SignOutController;
 use Dmitryisaenko\LaraFoundry\Auth\Http\Middleware\CheckPinLock;
 use Dmitryisaenko\LaraFoundry\Auth\Http\Middleware\EnsureAccountIsActive;
 use Dmitryisaenko\LaraFoundry\Auth\Http\Middleware\TrackSessionActivity;
@@ -151,6 +152,7 @@ use Dmitryisaenko\LaraFoundry\Tickets\Models\Ticket;
 use Dmitryisaenko\LaraFoundry\Tickets\Policies\TicketPolicy;
 use Dmitryisaenko\LaraFoundry\Tickets\Providers\TicketsUserDataExporter;
 use Dmitryisaenko\LaraFoundry\Tickets\Providers\TicketsUserDataPurger;
+use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
@@ -180,6 +182,7 @@ use Laravel\Fortify\Contracts\ResetsUserPasswords;
 use Laravel\Fortify\Contracts\UpdatesUserPasswords;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 
 class LaraFoundryServiceProvider extends ServiceProvider
 {
@@ -205,6 +208,8 @@ class LaraFoundryServiceProvider extends ServiceProvider
         $this->app->singleton(ResetsUserPasswords::class, ResetUserPassword::class);
         $this->app->singleton(UpdatesUserPasswords::class, UpdateUserPassword::class);
         $this->app->singleton(UpdatesUserProfileInformation::class, UpdateUserProfileInformation::class);
+        // Signs out of this browser alone, the "remember me" of the others stays.
+        $this->app->bind(AuthenticatedSessionController::class, SignOutController::class);
 
         $this->registerTenantResolver();
         $this->registerActivityLog();
@@ -936,6 +941,7 @@ class LaraFoundryServiceProvider extends ServiceProvider
         $forgetOtp = fn () => session()->forget(EnsureAdminOtpVerified::SESSION_KEY);
         Event::listen(Login::class, $forgetOtp);
         Event::listen(Logout::class, $forgetOtp);
+        Event::listen(CurrentDeviceLogout::class, $forgetOtp);
 
         // "Remember me" opens a new session by itself once the old one has ended: the
         // PIN that was locking the old one is asked again (CheckPinLock).

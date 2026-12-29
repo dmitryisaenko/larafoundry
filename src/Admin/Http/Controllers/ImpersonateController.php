@@ -106,7 +106,8 @@ class ImpersonateController extends Controller
 
         if ($original === null) {
             // The operator account vanished — fail safe: log out entirely.
-            Auth::logout();
+            // Not logout(): it would sign the person out of their own devices as well.
+            Auth::logoutCurrentDevice();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
