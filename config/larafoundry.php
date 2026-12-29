@@ -22,6 +22,7 @@ return [
     |                 'company_id'; BelongsToTenant reads it from here. In personal
     |                 the trait filters by user_id regardless of this value.
     | invitation_expiry_days — employee invitation lifetime.
+    | invitations_per_day — letters with an invitation one person may send in a day.
     | routes_without_active_tenant — route names (fnmatch) available to a company
     |                 user WITHOUT a selected active company (e.g. a request to
     |                 remove oneself from a company). Used by EnsureActiveTenant.
@@ -31,6 +32,7 @@ return [
         'company_model' => Company::class,
         'foreign_key' => 'company_id',
         'invitation_expiry_days' => 7,
+        'invitations_per_day' => 50,
         'routes_without_active_tenant' => [
             'tenancy.employees.request-removal',
             'tenancy.employees.cancel-removal',
@@ -383,6 +385,8 @@ return [
     |
     | password_min_length — floor for new/reset passwords. The core also applies
     |                       Laravel's Password::defaults() rules on top.
+    | email_changes_per_day — how often one person may change the e-mail: every
+    |                       change sends a letter to an unconfirmed address.
     | oauth.enabled        — master switch for the Socialite redirect/callback.
     | oauth.providers      — providers exposed by the core's OAuth routes. Keys
     |                        and secrets live in config/services.* (host-owned).
@@ -404,6 +408,7 @@ return [
     */
     'auth' => [
         'password_min_length' => 8,
+        'email_changes_per_day' => 5,
 
         'presentation' => env('LARAFOUNDRY_AUTH_PRESENTATION', 'page'), // page | modal
 

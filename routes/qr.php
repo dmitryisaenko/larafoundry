@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Dmitryisaenko\LaraFoundry\Auth\Qr\Http\Controllers\QrLoginController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,11 +28,11 @@ if (config('larafoundry.auth.qr.enabled', true)) {
         ->name('larafoundry.qr.')
         ->group(function () {
             Route::post('generate', [QrLoginController::class, 'generate'])
-                ->middleware('throttle:10,1')
+                ->middleware(Throttle::named('generate', '10,1'))
                 ->name('generate');
 
             Route::post('poll', [QrLoginController::class, 'poll'])
-                ->middleware('throttle:40,1')
+                ->middleware(Throttle::named('poll', '40,1'))
                 ->name('poll');
         });
 }

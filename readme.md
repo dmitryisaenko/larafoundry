@@ -23,6 +23,15 @@ composer require dmitryisaenko/larafoundry
 
 The help reader links the articles of a section to each other as it is read, with nothing written into the stored texts: another article's heading met in a text becomes a link to it, and a glossary - a list of `<strong>Term</strong> - ... Heading of an article.` items - teaches the section its terms, whose first mention in every other article links where the glossary says the term is explained. Every language gets its links from its own words, so translating the help needs no list of terms. A one-word term links only as a name (in quotes, or an abbreviation), never as ordinary speech. `larafoundry-help.links` switches it off. See [docs/help.md](docs/help.md#links-between-articles).
 
+**Also in `v0.60.3`, a security release worth taking on any site with open registration:**
+
+- values put into an e-mail template are text in the HTML part: a name or a company name can no longer bring a link or a heading into our letters. A host variable that carried markup on purpose is escaped too;
+- ceilings by the person: `larafoundry.tenancy.invitations_per_day` (50) and `larafoundry.auth.email_changes_per_day` (5), since each of them sends a letter to an address of the person's choice;
+- a new password ends the other sessions, one set by a letter ends them all;
+- wrong PINs count in `/pin/disable` as well, it is refused from a locked session, and a session opened by "remember me" starts locked when there is a PIN;
+- somebody let to edit roles cannot add to one a permission they do not hold; `GET /employees` asks for `company.employees.view`; the name and photo of a member who belongs to another company too can be changed only by that person;
+- every throttled route has a counter of its own. They used to share one, so a personal-data export could keep the PIN screen shut for a day.
+
 ### `v0.59.x` Credits through WayForPay
 
 WayForPay, a second Ukrainian acquirer, sits beside LiqPay and Paddle: route a country to `wayforpay` and its buyers pay on WayForPay's own page, at the price list of the route's currency, with the route's bonus. The guarantees are LiqPay's: the checkout is refused for a country routed elsewhere, credits arrive only with WayForPay's signed notification and only for what the server priced, a refund or a void takes them back, and `larafoundry:credits-wayforpay-sync` asks WayForPay about pending purchases. What is WayForPay's own: every notification is answered with a signed `accept` (`respondTo()`), or WayForPay repeats it for four days; the signature scheme was confirmed against WayForPay's public test shop, since the documentation's own example does not add up. See [docs/credits.md](docs/credits.md#wayforpay-v0590).

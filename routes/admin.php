@@ -13,6 +13,7 @@ use Dmitryisaenko\LaraFoundry\Email\Http\Controllers\Admin\EmailTemplateControll
 use Dmitryisaenko\LaraFoundry\Help\Http\Controllers\Admin\HelpController as AdminHelpController;
 use Dmitryisaenko\LaraFoundry\Legal\Http\Controllers\Admin\LegalPageController;
 use Dmitryisaenko\LaraFoundry\Notifications\Http\Controllers\Admin\BroadcastNotificationController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Dmitryisaenko\LaraFoundry\Tickets\Http\Controllers\Admin\TicketController as AdminTicketController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,7 +41,7 @@ Route::middleware(['web', 'auth', 'verified', 'larafoundry.admin'])
         // Fortify's own two-factor challenge.
         Route::get('otp', [AdminOtpChallengeController::class, 'show'])->name('otp.show');
         Route::post('otp', [AdminOtpChallengeController::class, 'verify'])
-            ->middleware('throttle:6,1')
+            ->middleware(Throttle::named('otp.verify', '6,1'))
             ->name('otp.verify');
 
         // Operator self-service security — ENROLMENT surface, deliberately OUTSIDE
@@ -68,10 +69,10 @@ Route::middleware(['web', 'auth', 'verified', 'larafoundry.admin'])
         // The EMAIL is not editable here — it is the reserved operator identity.
         Route::get('profile', [ProfileController::class, 'show'])->name('profile.show');
         Route::put('profile/information', [ProfileController::class, 'updateInformation'])
-            ->middleware('throttle:20,1')
+            ->middleware(Throttle::named('profile.information.update', '20,1'))
             ->name('profile.information.update');
         Route::post('profile/avatar', [ProfileController::class, 'updateAvatar'])
-            ->middleware('throttle:20,1')
+            ->middleware(Throttle::named('profile.avatar.update', '20,1'))
             ->name('profile.avatar.update');
         Route::delete('profile/avatar', [ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
         // 'others' before '{session}' so the literal segment wins the match.
@@ -91,13 +92,13 @@ Route::middleware(['web', 'auth', 'verified', 'larafoundry.admin'])
             return redirect()->route('admin.profile.show', ['tab' => 'security']);
         })->name('security.show');
         Route::post('security/two-factor/enable', [SecurityController::class, 'enableTwoFactor'])
-            ->middleware('throttle:6,1')
+            ->middleware(Throttle::named('security.two-factor.enable', '6,1'))
             ->name('security.two-factor.enable');
         Route::post('security/two-factor/confirm', [SecurityController::class, 'confirmTwoFactor'])
-            ->middleware('throttle:6,1')
+            ->middleware(Throttle::named('security.two-factor.confirm', '6,1'))
             ->name('security.two-factor.confirm');
         Route::put('security/password', [SecurityController::class, 'updatePassword'])
-            ->middleware('throttle:6,1')
+            ->middleware(Throttle::named('security.password.update', '6,1'))
             ->name('security.password.update');
 
         // The console proper: everything past the OTP step-up gate.
@@ -114,7 +115,7 @@ Route::middleware(['web', 'auth', 'verified', 'larafoundry.admin'])
             Route::delete('security/two-factor', [SecurityController::class, 'disableTwoFactor'])
                 ->name('security.two-factor.disable');
             Route::post('security/two-factor/recovery-codes', [SecurityController::class, 'regenerateRecoveryCodes'])
-                ->middleware('throttle:6,1')
+                ->middleware(Throttle::named('security.two-factor.recovery-codes.regenerate', '6,1'))
                 ->name('security.two-factor.recovery-codes.regenerate');
 
             Route::prefix('users')->name('users.')->group(function () {
@@ -151,7 +152,7 @@ Route::middleware(['web', 'auth', 'verified', 'larafoundry.admin'])
                 Route::get('{notification}/edit', [BroadcastNotificationController::class, 'edit'])->name('edit');
                 Route::put('{notification}', [BroadcastNotificationController::class, 'update'])->name('update');
                 Route::post('{notification}/send', [BroadcastNotificationController::class, 'send'])
-                    ->middleware('throttle:10,1')
+                    ->middleware(Throttle::named('send', '10,1'))
                     ->name('send');
                 Route::delete('{notification}', [BroadcastNotificationController::class, 'destroy'])->name('destroy');
             });
@@ -195,18 +196,18 @@ Route::middleware(['web', 'auth', 'verified', 'larafoundry.admin'])
                 // `{code}` routes so the literal segments win the match.
                 Route::get('create', [EmailTemplateController::class, 'create'])->name('create');
                 Route::post('/', [EmailTemplateController::class, 'store'])
-                    ->middleware('throttle:30,1')
+                    ->middleware(Throttle::named('store', '30,1'))
                     ->name('store');
                 Route::post('preview-draft', [EmailTemplateController::class, 'previewDraft'])->name('preview-draft');
                 Route::get('{code}/edit', [EmailTemplateController::class, 'edit'])->name('edit');
                 Route::put('{code}', [EmailTemplateController::class, 'update'])->name('update');
                 Route::delete('{code}', [EmailTemplateController::class, 'destroy'])->name('destroy');
                 Route::post('{code}/duplicate', [EmailTemplateController::class, 'duplicate'])
-                    ->middleware('throttle:30,1')
+                    ->middleware(Throttle::named('duplicate', '30,1'))
                     ->name('duplicate');
                 Route::post('{code}/preview', [EmailTemplateController::class, 'preview'])->name('preview');
                 Route::post('{code}/test', [EmailTemplateController::class, 'sendTest'])
-                    ->middleware('throttle:'.config('larafoundry-email.test_email.throttle', '5,1'))
+                    ->middleware(Throttle::named('test', config('larafoundry-email.test_email.throttle', '5,1')))
                     ->name('test');
             });
 
@@ -249,13 +250,13 @@ Route::middleware(['web', 'auth', 'verified', 'larafoundry.admin'])
 
                     Route::get('pictures', [AdminHelpController::class, 'pictures'])->name('pictures.index');
                     Route::post('pictures', [AdminHelpController::class, 'uploadPicture'])
-                        ->middleware('throttle:30,1')
+                        ->middleware(Throttle::named('pictures.store', '30,1'))
                         ->name('pictures.store');
                     Route::patch('pictures/{image}', [AdminHelpController::class, 'updatePicture'])->name('pictures.update');
                     Route::delete('pictures/{image}', [AdminHelpController::class, 'destroyPicture'])->name('pictures.destroy');
 
                     Route::post('translate', [AdminHelpController::class, 'translate'])
-                        ->middleware('throttle:30,1')
+                        ->middleware(Throttle::named('translate', '30,1'))
                         ->name('translate');
                 });
             }

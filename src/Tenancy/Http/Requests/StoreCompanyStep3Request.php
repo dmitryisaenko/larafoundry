@@ -33,7 +33,7 @@ class StoreCompanyStep3Request extends FormRequest
     public function rules(): array
     {
         return [
-            'invitations' => ['nullable', 'array'],
+            'invitations' => ['nullable', 'array', 'max:50'],
             'invitations.*.email' => ['required', 'email', 'max:255', 'distinct:ignore_case'],
             'invitations.*.role_id' => [
                 'nullable',

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Dmitryisaenko\LaraFoundry\Setup\Http\Controllers\SetupWizardController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 if (config('larafoundry.setup_wizard.enabled', true)) {
-    Route::middleware(['web', 'auth', 'throttle:30,1'])
+    Route::middleware(['web', 'auth', Throttle::named('setup', '30,1')])
         ->prefix('setup-wizard')
         ->name('larafoundry.setup-wizard.')
         ->controller(SetupWizardController::class)

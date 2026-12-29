@@ -9,8 +9,10 @@ use Dmitryisaenko\LaraFoundry\Auth\Support\SessionInvalidator;
 use Dmitryisaenko\LaraFoundry\Auth\Support\VisitorStatus;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 
 /**
@@ -132,6 +134,13 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
      */
     protected function changeEmail(mixed $user, array $input): void
     {
+        // Every change sends a letter to an address nobody has confirmed yet.
+        $key = 'larafoundry-email-change:'.$user->getKey();
+        if (RateLimiter::tooManyAttempts($key, (int) config('larafoundry.auth.email_changes_per_day', 5))) {
+            throw ValidationException::withMessages(['email' => __('larafoundry::auth.email_change.too_many')]);
+        }
+        RateLimiter::hit($key, 86400);
+
         $user->forceFill(array_merge($this->profileFields($input), [
             'email' => $input['email'],
             'email_verified_at' => null,

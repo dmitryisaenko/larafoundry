@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dmitryisaenko\LaraFoundry\Auth\Actions;
 
 use Dmitryisaenko\LaraFoundry\Auth\Events\PasswordUpdated;
+use Dmitryisaenko\LaraFoundry\Auth\Support\SessionInvalidator;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\UpdatesUserPasswords;
@@ -36,6 +37,9 @@ class UpdateUserPassword implements UpdatesUserPasswords
         $user->forceFill([
             'password' => $input['password'],
         ])->save();
+
+        // Whoever got in with the old password is out; the browser it was changed in stays.
+        SessionInvalidator::invalidateOthers($user, app('session.store')->getId());
 
         PasswordUpdated::dispatch($user);
     }

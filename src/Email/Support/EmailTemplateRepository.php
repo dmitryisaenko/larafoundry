@@ -263,7 +263,7 @@ class EmailTemplateRepository
 
         return [
             'subject' => $this->renderer->render($this->localized($resolved['subject'], $locale), $data),
-            'html' => $this->sanitizer->clean($this->renderer->render($this->localized($resolved['body_html'], $locale), $data)),
+            'html' => $this->sanitizer->clean($this->renderer->renderHtml($this->localized($resolved['body_html'], $locale), $data)),
             'text' => $this->renderer->render($this->localized($resolved['body_text'], $locale), $data),
         ];
     }

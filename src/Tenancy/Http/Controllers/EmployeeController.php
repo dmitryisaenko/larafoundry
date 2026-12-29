@@ -21,10 +21,12 @@ use Dmitryisaenko\LaraFoundry\Tenancy\Http\Requests\UpdateEmployeeRequest;
 use Dmitryisaenko\LaraFoundry\Tenancy\Jobs\SendCompanyInvitationJob;
 use Dmitryisaenko\LaraFoundry\Tenancy\Models\Company;
 use Dmitryisaenko\LaraFoundry\Tenancy\Models\CompanyInvitation;
+use Dmitryisaenko\LaraFoundry\Tenancy\Support\InvitationLimit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -47,6 +49,9 @@ class EmployeeController extends Controller
     public function index(Request $request): Response
     {
         $company = $this->activeCompany($request);
+        // As the menu shows it. A host without the RBAC trait has nothing to ask.
+        $user = $request->user();
+        abort_unless($user->isOwnerOf($company) || ! method_exists($user, 'hasPermissionTo') || $user->hasPermissionTo('company.employees.view', $company), 403);
 
         return Inertia::render('Tenancy/Employees', [
             // Owner(s) first, then the rest in join order; each row carries the
@@ -89,6 +94,7 @@ class EmployeeController extends Controller
     public function invite(InviteEmployeeRequest $request, InviteEmployeesAction $action): RedirectResponse
     {
         $company = $this->ownedActiveCompany($request);
+        InvitationLimit::take($request->user());
 
         $action->execute(
             $company,
@@ -129,9 +135,29 @@ class EmployeeController extends Controller
         abort_if($employee === null, 404);
         abort_if((bool) $employee->pivot->is_owner, 403);
 
-        $action->execute($company, $employee, $request->validated(), $request->user()->getAuthIdentifier());
+        $data = $request->validated();
+        $this->keepIdentityOfOthers($company, $employee, $data);
+
+        $action->execute($company, $employee, $data, $request->user()->getAuthIdentifier());
 
         return back()->with('status', __('larafoundry::tenancy.employee_updated'));
+    }
+
+    /**
+     * The name and the photo are of the account, not of the membership: somebody who is
+     * in another company too would be renamed there as well. Only the roles are ours then.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function keepIdentityOfOthers(Company $company, Authenticatable $employee, array $data): void
+    {
+        $changed = trim((string) $data['name']) !== (string) $employee->getAttribute('name')
+            || trim((string) ($data['lastname'] ?? '')) !== (string) $employee->getAttribute('lastname')
+            || ($data['avatar'] ?? null) !== null || ! empty($data['remove_avatar']);
+
+        if ($changed && $employee->companies()->whereKeyNot($company->getKey())->exists()) {
+            throw ValidationException::withMessages(['name' => __('larafoundry::tenancy.employee_has_other_company')]);
+        }
     }
 
     public function resendInvitation(Request $request, int $invitation): RedirectResponse
@@ -140,6 +166,7 @@ class EmployeeController extends Controller
 
         $companyInvitation = $this->companyInvitation($company, $invitation);
 
+        InvitationLimit::take($request->user());
         SendCompanyInvitationJob::dispatch($companyInvitation);
 
         // Only audit a resend of a still-actionable (pending, unexpired) invite —

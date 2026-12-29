@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dmitryisaenko\LaraFoundry\Auth\Http\Middleware;
 
 use Closure;
+use Dmitryisaenko\LaraFoundry\Auth\Contracts\DeviceFingerprintResolver;
 use Dmitryisaenko\LaraFoundry\Auth\Models\UserSession;
 use Dmitryisaenko\LaraFoundry\Http\Concerns\DetectsHardFailureClients;
 use Illuminate\Http\Request;
@@ -36,6 +37,9 @@ class CheckPinLock
     /** Route-name patterns always reachable, lock or no lock. */
     protected const ALLOWED = ['pin.*', 'logout', 'password.confirm'];
 
+    /** Session key: "remember me" has just opened this session, nobody has proved who sits here (set on Login). */
+    public const DUE = 'larafoundry.pin_due';
+
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
@@ -53,6 +57,15 @@ class CheckPinLock
             ->where('user_id', $user->getAuthIdentifier())
             ->where('session_id', $request->session()->getId())
             ->first();
+
+        if ($request->session()->pull(self::DUE)) {
+            // The PIN asked before the old session ended is asked in the new one too.
+            if ($session === null) {
+                $user->recordSessionActivity($request->session()->getId(), app(DeviceFingerprintResolver::class)->resolve($request));
+                $session = UserSession::query()->where('user_id', $user->getAuthIdentifier())->where('session_id', $request->session()->getId())->first();
+            }
+            $session?->forceFill(['pin_locked' => true])->save();
+        }
 
         if ($session === null) {
             return $next($request);

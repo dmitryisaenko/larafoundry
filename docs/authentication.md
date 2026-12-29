@@ -218,7 +218,7 @@ are under `pin.*`:
 GET   pin            -> pin.enter    (the unlock screen)
 POST  pin/check      -> pin.check    (verify + unlock this device; throttle:10,1)
 POST  pin/enable     -> pin.enable   (set or replace the PIN)
-POST  pin/disable    -> pin.disable  (remove the PIN, current PIN required)
+POST  pin/disable    -> pin.disable  (remove the PIN, current PIN required; refused while locked, wrong PINs count)
 POST  pin/lock       -> pin.lock     (lock every session of the user)
 ```
 

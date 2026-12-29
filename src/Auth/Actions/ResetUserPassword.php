@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dmitryisaenko\LaraFoundry\Auth\Actions;
 
+use Dmitryisaenko\LaraFoundry\Auth\Support\SessionInvalidator;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
@@ -31,5 +32,8 @@ class ResetUserPassword implements ResetsUserPasswords
         $user->forceFill([
             'password' => $input['password'],
         ])->save();
+
+        // By a letter: nobody is signed in here, so every session of the person ends.
+        SessionInvalidator::invalidateOthers($user, '');
     }
 }

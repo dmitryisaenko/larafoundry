@@ -129,3 +129,25 @@ it('lets an owner delete an unused custom role', function () {
 
     expect(Role::find($role->id))->toBeNull();
 });
+
+it('SECURITY: somebody let to edit roles cannot write into one a permission they do not hold', function () {
+    $owner = rbacUser('owner@x.test');
+    $company = rbacCompany($owner);
+    $member = rbacUser('member@x.test');
+    $company->addEmployee($member, addedById: $owner->id);
+    $role = Role::create(['name' => 'Editor', 'slug' => 'editor', 'is_custom' => true, 'company_id' => $company->id]);
+    $role->syncPermissions(['company.roles.create', 'company.roles.update', 'company.employees.view']);
+    $member->assignRole($role, $company);
+    $held = ['company.roles.create', 'company.roles.update'];
+    $more = [...$held, 'company.settings.update'];
+
+    $this->actingAs($member)->put("/roles/{$role->id}", ['name' => 'Editor', 'permissions' => $more])->assertSessionHasErrors('permissions');
+    $this->actingAs($member)->post('/roles', ['name' => 'New', 'permissions' => $more])->assertSessionHasErrors('permissions');
+    expect($role->fresh()->permissions->pluck('slug'))->not->toContain('company.settings.update');
+
+    // What the role had already stays allowed, and so does taking away.
+    $strong = Role::create(['name' => 'Strong', 'slug' => 'strong', 'is_custom' => true, 'company_id' => $company->id]);
+    $strong->syncPermissions(['company.settings.update']);
+    $this->actingAs($member)->put("/roles/{$strong->id}", ['name' => 'Renamed', 'permissions' => ['company.settings.update']])->assertSessionHasNoErrors();
+    $this->actingAs($member->fresh())->put("/roles/{$role->id}", ['name' => 'Editor', 'permissions' => $held])->assertSessionHasNoErrors();
+});

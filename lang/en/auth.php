@@ -70,6 +70,10 @@ return [
         'password_updated' => 'Your password has been updated.',
     ],
 
+    'email_change' => [
+        'too_many' => 'The address was changed too many times today. Try again tomorrow.',
+    ],
+
     'pin' => [
         'enabled' => 'PIN lock enabled.',
         'disabled' => 'PIN lock disabled.',

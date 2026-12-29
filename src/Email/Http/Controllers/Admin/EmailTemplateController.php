@@ -216,7 +216,7 @@ class EmailTemplateController extends Controller
 
         return response()->json([
             'subject' => $this->renderer->render((string) $request->input('subject', ''), $data),
-            'html' => $this->sanitizer->clean($this->renderer->render((string) $request->input('body_html', ''), $data)),
+            'html' => $this->sanitizer->clean($this->renderer->renderHtml((string) $request->input('body_html', ''), $data)),
             'text' => $this->renderer->render((string) $request->input('body_text', ''), $data),
         ]);
     }
@@ -236,7 +236,7 @@ class EmailTemplateController extends Controller
 
         return response()->json([
             'subject' => $this->renderer->render((string) $request->input('subject', ''), $data),
-            'html' => $this->sanitizer->clean($this->renderer->render((string) $request->input('body_html', ''), $data)),
+            'html' => $this->sanitizer->clean($this->renderer->renderHtml((string) $request->input('body_html', ''), $data)),
             'text' => $this->renderer->render((string) $request->input('body_text', ''), $data),
         ]);
     }

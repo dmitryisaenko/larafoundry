@@ -8,6 +8,7 @@ use Dmitryisaenko\LaraFoundry\Profile\Http\Controllers\DataExportController;
 use Dmitryisaenko\LaraFoundry\Profile\Http\Controllers\ProfileController;
 use Dmitryisaenko\LaraFoundry\Profile\Http\Controllers\SetPasswordController;
 use Dmitryisaenko\LaraFoundry\Profile\Http\Controllers\UiSettingsController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -41,7 +42,7 @@ Route::middleware(['web', 'auth'])
         // user's own data. Rate-limited (default 3/day) against repeated dumps.
         Route::get('data/export', [DataExportController::class, 'download'])
             ->name('data.export')
-            ->middleware('throttle:'.config('larafoundry.profile.data_export.throttle', '3,1440'));
+            ->middleware(Throttle::named('data.export', config('larafoundry.profile.data_export.throttle', '3,1440')));
 
         Route::delete('account', [AccountController::class, 'destroy'])->name('account.destroy');
     });

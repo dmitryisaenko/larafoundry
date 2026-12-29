@@ -31,6 +31,7 @@ use Dmitryisaenko\LaraFoundry\Credits\Listeners\HandlePaddleCreditNotification;
 use Dmitryisaenko\LaraFoundry\Dashboard\Support\DashboardBuilder;
 use Dmitryisaenko\LaraFoundry\LaraFoundryServiceProvider;
 use Dmitryisaenko\LaraFoundry\Navigation\Support\MenuBuilder;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Dmitryisaenko\LaraFoundry\Tenancy\Events\CompanyCreated as CoreCompanyCreated;
 use Dmitryisaenko\LaraFoundry\Tenancy\Models\Company;
 use Illuminate\Auth\Events\Registered;
@@ -294,7 +295,7 @@ class BillingServiceProvider extends ServiceProvider
         $throttle = config('larafoundry-billing.affiliate.attribution.capture_route.throttle');
 
         if (is_string($throttle) && $throttle !== '') {
-            $middleware[] = 'throttle:'.$throttle;
+            $middleware[] = Throttle::named('referral', $throttle);
         }
 
         Route::middleware($middleware)

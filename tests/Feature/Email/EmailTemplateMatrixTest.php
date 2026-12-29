@@ -98,3 +98,12 @@ it('has a real translation for every non-default locale (not just the default fa
 })->with('template_locale_pairs');
 
 dataset('template_locale_pairs', templateLocalePairs());
+
+it('SECURITY: writes the values into the letter as text, never as markup', function () {
+    $evil = '<h1>Blocked</h1><a href="https://evil.test">Pay here</a>';
+    $letter = app(EmailTemplateRepository::class)->render('email_verification', 'en', ['name' => $evil, 'verification_url' => 'https://x.test/v?a=1&b=2']);
+
+    expect($letter['html'])->not->toContain('<h1>')->not->toContain('<a href="https://evil.test"')
+        ->and($letter['html'])->toContain('href="https://x.test/v?a=1&amp;b=2"')
+        ->and($letter['text'])->toContain('https://x.test/v?a=1&b=2');
+});

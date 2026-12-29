@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Dmitryisaenko\LaraFoundry\Tickets\Http\Controllers\TicketController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,12 +28,12 @@ Route::middleware(['web', 'auth'])
         Route::get('create', [TicketController::class, 'create'])->name('create');
 
         Route::post('/', [TicketController::class, 'store'])
-            ->middleware('throttle:'.config('larafoundry-tickets.rate_limit.create', '5,1'))
+            ->middleware(Throttle::named('store', config('larafoundry-tickets.rate_limit.create', '5,1')))
             ->name('store');
 
         Route::get('{ticket:uuid}', [TicketController::class, 'show'])->name('show');
 
         Route::post('{ticket:uuid}/messages', [TicketController::class, 'storeMessage'])
-            ->middleware('throttle:'.config('larafoundry-tickets.rate_limit.reply', '20,1'))
+            ->middleware(Throttle::named('messages.store', config('larafoundry-tickets.rate_limit.reply', '20,1')))
             ->name('messages.store');
     });

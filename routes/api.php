@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Dmitryisaenko\LaraFoundry\Auth\Qr\Http\Controllers\QrLoginController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,7 +31,7 @@ Route::middleware('api')->group(function () {
     // verify endpoint.
     if (config('larafoundry.auth.qr.enabled', true)) {
         Route::get('larafoundry/qr/verify/{id}/{token}', [QrLoginController::class, 'verify'])
-            ->middleware(['auth:sanctum', 'throttle:10,1'])
+            ->middleware(['auth:sanctum', Throttle::named('api', '10,1')])
             ->whereNumber('id')
             ->name('larafoundry.qr.verify');
     }

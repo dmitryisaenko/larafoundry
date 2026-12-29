@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Dmitryisaenko\LaraFoundry\Auth\Actions\CreateNewUser;
 use Dmitryisaenko\LaraFoundry\Auth\Actions\ResetUserPassword;
 use Dmitryisaenko\LaraFoundry\Auth\Actions\UpdateUserPassword;
+use Dmitryisaenko\LaraFoundry\Auth\Models\UserSession;
 use Dmitryisaenko\LaraFoundry\Legal\Support\LegalPageRepository;
 use Dmitryisaenko\LaraFoundry\Settings\Facades\Settings;
 use Dmitryisaenko\LaraFoundry\Tests\Fixtures\User;
@@ -204,4 +205,20 @@ it('refuses to update the password when the current password is wrong', function
 
     // Password unchanged.
     expect(Hash::check('current-pass', $user->fresh()->password))->toBeTrue();
+});
+
+it('SECURITY: ends the other sessions with a new password, and all of them with one set by a letter', function () {
+    config()->set('session.driver', 'array');
+    $user = User::create(['name' => 'A', 'email' => 'a@x.test', 'password' => 'secret-pass']);
+    $here = app('session.store')->getId();
+    $open = fn () => collect([$here, 'thief'])->each(fn ($id) => UserSession::updateOrCreate(['user_id' => $user->id, 'session_id' => $id], ['login_method' => 'native']));
+    $this->actingAs($user);
+
+    $open();
+    (new UpdateUserPassword)->update($user, ['current_password' => 'secret-pass', 'password' => 'long-enough-pass', 'password_confirmation' => 'long-enough-pass']);
+    expect(UserSession::where('user_id', $user->id)->pluck('session_id')->all())->toBe([$here]);
+
+    $open();
+    (new ResetUserPassword)->reset($user, ['password' => 'another-long-pass', 'password_confirmation' => 'another-long-pass']);
+    expect(UserSession::where('user_id', $user->id)->count())->toBe(0);
 });

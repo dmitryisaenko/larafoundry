@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dmitryisaenko\LaraFoundry\Billing\Admin\Http\Controllers\AffiliateController;
 use Dmitryisaenko\LaraFoundry\Billing\Admin\Http\Controllers\CommissionPayoutController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,7 +28,7 @@ Route::middleware((array) config('larafoundry-billing.admin.middleware', ['web',
             // Literal segment before any model-bound route so it is never shadowed;
             // throttled (autocomplete is hit per keystroke).
             Route::get('search-users', [AffiliateController::class, 'searchUsers'])
-                ->middleware('throttle:'.config('larafoundry-billing.admin.user_search.throttle', '30,1'))
+                ->middleware(Throttle::named('search-users', config('larafoundry-billing.admin.user_search.throttle', '30,1')))
                 ->name('search-users');
 
             Route::post('/', [AffiliateController::class, 'store'])->name('store');

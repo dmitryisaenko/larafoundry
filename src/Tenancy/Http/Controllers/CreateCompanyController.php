@@ -15,6 +15,7 @@ use Dmitryisaenko\LaraFoundry\Tenancy\Http\Requests\StoreCompanyStep2Request;
 use Dmitryisaenko\LaraFoundry\Tenancy\Http\Requests\StoreCompanyStep3Request;
 use Dmitryisaenko\LaraFoundry\Tenancy\LaraFoundryTenancy;
 use Dmitryisaenko\LaraFoundry\Tenancy\Models\Company;
+use Dmitryisaenko\LaraFoundry\Tenancy\Support\InvitationLimit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -137,6 +138,7 @@ class CreateCompanyController extends Controller
         $invitations = $request->invitations();
 
         if ($invitations !== []) {
+            InvitationLimit::take($request->user(), count($invitations));
             $action->execute($company, $invitations, $request->user()->getAuthIdentifier());
         }
 

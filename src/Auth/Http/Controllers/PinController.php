@@ -92,7 +92,27 @@ class PinController extends Controller
             return redirect()->route('pin.enter');
         }
 
-        if ($session->pin_locked_until !== null && $session->pin_locked_until->isFuture()) {
+        $this->prove($request, $user, $session);
+
+        $session->forceFill([
+            'pin_locked' => false,
+            'pin_attempts' => 0,
+            'pin_locked_until' => null,
+            'last_activity' => now(),
+        ])->save();
+
+        return redirect()->intended('/');
+    }
+
+    /**
+     * Whether the PIN is right, with the wrong ones counted: every way to try one
+     * goes through here, or it could be guessed by the way that does not count.
+     *
+     * @throws ValidationException
+     */
+    protected function prove(Request $request, Authenticatable $user, ?UserSession $session): void
+    {
+        if ($session?->pin_locked_until !== null && $session->pin_locked_until->isFuture()) {
             throw ValidationException::withMessages([
                 'pin' => __('larafoundry::auth.pin.locked_out', [
                     'minutes' => max(1, (int) ceil(now()->diffInSeconds($session->pin_locked_until) / 60)),
@@ -100,18 +120,13 @@ class PinController extends Controller
             ]);
         }
 
-        if ($user->checkPinCode($request->input('pin'))) {
-            $session->forceFill([
-                'pin_locked' => false,
-                'pin_attempts' => 0,
-                'pin_locked_until' => null,
-                'last_activity' => now(),
-            ])->save();
-
-            return redirect()->intended('/');
+        if ($user->checkPinCode((string) $request->input('pin'))) {
+            return;
         }
 
-        $this->registerFailure($session);
+        if ($session !== null) {
+            $this->registerFailure($session);
+        }
 
         Activity::log(
             description: 'pin.failed',
@@ -139,10 +154,13 @@ class PinController extends Controller
         $request->validate(['pin' => ['required', 'string']]);
 
         $user = $request->user();
+        $session = $this->currentSession($user, $request);
 
-        if (! $user->checkPinCode($request->input('pin'))) {
-            throw ValidationException::withMessages(['pin' => __('larafoundry::auth.pin.invalid')]);
+        if ($session !== null && $session->pin_locked) {
+            throw ValidationException::withMessages(['pin' => __('larafoundry::auth.pin.locked_change')]);
         }
+
+        $this->prove($request, $user, $session);
 
         $user->forceFill(['pin_code' => null])->save();
         $this->sessionsOf($user)->update([

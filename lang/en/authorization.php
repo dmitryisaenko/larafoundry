@@ -15,6 +15,7 @@ return [
     'role_created' => 'Role created.',
     'role_updated' => 'Role updated.',
     'role_deleted' => 'Role deleted.',
+    'permission_not_held' => 'You cannot add a permission you do not have yourself to a role.',
 
     'roles_assigned' => 'Roles updated.',
     'permissions_updated' => 'Permissions updated.',

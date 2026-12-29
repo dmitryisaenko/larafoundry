@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dmitryisaenko\LaraFoundry\Auth\Models\UserSession;
 use Dmitryisaenko\LaraFoundry\Tenancy\Actions\RemoveEmployeeAction;
+use Dmitryisaenko\LaraFoundry\Tenancy\Jobs\SendCompanyInvitationJob;
 use Dmitryisaenko\LaraFoundry\Tenancy\Models\Company;
 use Dmitryisaenko\LaraFoundry\Tenancy\Models\CompanyInvitation;
 use Dmitryisaenko\LaraFoundry\Tenancy\Resolvers\SessionTenantResolver;
@@ -212,4 +213,44 @@ it('a member can request to leave', function () {
         ->where('user_id', $employee->id)
         ->whereNotNull('removal_requested_at')
         ->count())->toBe(1);
+});
+
+it('SECURITY: shows the people of the company only to whoever may see them', function () {
+    $owner = member('owner@x.test');
+    $company = companyOwnedBy($owner);
+    $employee = member('emp@x.test');
+    $company->addEmployee($employee, addedById: $owner->id);
+
+    $this->actingAs($employee)->withHeader('X-Inertia', 'true')->get('/employees')->assertForbidden();
+});
+
+it('SECURITY: one person sends no more invitations a day than allowed, from whichever company', function () {
+    Queue::fake();
+    config()->set('larafoundry.tenancy.invitations_per_day', 3);
+    $owner = member('owner@x.test');
+    $company = companyOwnedBy($owner);
+    $this->actingAs($owner);
+
+    $this->post('/employees/invite', ['email' => 'a@x.test'])->assertSessionHasNoErrors();
+    $this->post('/employees/invitations/'.$company->invitations()->first()->id.'/resend')->assertSessionHasNoErrors();
+    // Two at once with one left: none goes.
+    $this->post('/companies/create/step3', ['invitations' => [['email' => 'b@x.test'], ['email' => 'c@x.test']]])->assertSessionHasErrors('email');
+    $this->post('/employees/invite', ['email' => 'd@x.test'])->assertSessionHasNoErrors();
+    $this->post('/employees/invite', ['email' => 'e@x.test'])->assertSessionHasErrors('email');
+
+    Queue::assertPushed(SendCompanyInvitationJob::class, 3);
+});
+
+it('SECURITY: does not rename somebody who is in another company too, but changes their roles', function () {
+    $owner = member('owner@x.test');
+    $company = companyOwnedBy($owner);
+    $employee = member('emp@x.test');
+    $company->addEmployee($employee, addedById: $owner->id);
+    companyOwnedBy($employee, 'Own');
+    $name = $employee->name;
+
+    $this->actingAs($owner)->post("/employees/{$employee->id}", ['name' => 'Renamed'])->assertSessionHasErrors('name');
+    $this->actingAs($owner)->post("/employees/{$employee->id}", ['name' => $name, 'lastname' => $employee->lastname, 'manage_roles' => true, 'role_ids' => []])->assertSessionHasNoErrors();
+
+    expect($employee->fresh()->name)->toBe($name);
 });

@@ -23,6 +23,8 @@ return [
 
     'invitation_sent' => 'Invitation sent.',
     'invitation_revoked' => 'Invitation revoked.',
+    'too_many_invitations' => 'You have already sent :max invitations today. The rest can go tomorrow.',
+    'employee_has_other_company' => 'This person belongs to another company too, so only they can change their name and photo. The roles can be changed.',
     'employee_created' => 'Employee created.',
     'employee_updated' => 'Employee updated.',
     'employee_removed' => 'Employee removed.',

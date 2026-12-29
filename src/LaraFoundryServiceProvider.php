@@ -159,10 +159,12 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -934,6 +936,15 @@ class LaraFoundryServiceProvider extends ServiceProvider
         $forgetOtp = fn () => session()->forget(EnsureAdminOtpVerified::SESSION_KEY);
         Event::listen(Login::class, $forgetOtp);
         Event::listen(Logout::class, $forgetOtp);
+
+        // "Remember me" opens a new session by itself once the old one has ended: the
+        // PIN that was locking the old one is asked again (CheckPinLock).
+        Event::listen(Login::class, function (Login $event): void {
+            $guard = Auth::guard($event->guard);
+            if ($guard instanceof SessionGuard && $guard->viaRemember() && method_exists($event->user, 'hasPin') && $event->user->hasPin()) {
+                $guard->getSession()->put(CheckPinLock::DUE, true);
+            }
+        });
 
         // Adopt a guest's cookie-consent choice into their account on first login
         // (phase 5.3 part B) — settings become the source of truth once signed in.

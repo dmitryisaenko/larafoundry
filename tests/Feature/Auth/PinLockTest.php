@@ -14,6 +14,7 @@ use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route as IlluminateRoute;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -226,7 +227,7 @@ it('locks out PIN entry after the max attempts', function () {
 it('removes the PIN and unlocks all sessions on disable with the correct PIN', function () {
     $user = pinUser('1234');
     Auth::login($user);
-    pinSession($user, 'sess-k1', ['pin_locked' => true]);
+    pinSession($user, 'sess-k1');
     pinSession($user, 'sess-k2', ['pin_locked' => true]);
 
     (new PinController)->disable(pinRequest($user, 'sess-k1', 'POST', ['pin' => '1234']));
@@ -244,6 +245,55 @@ it('refuses to disable with a wrong PIN', function () {
 
     expect($user->fresh()->hasPin())->toBeTrue();
 });
+
+it('refuses to disable from a locked session, even with the right PIN', function () {
+    $user = pinUser('1234');
+    pinSession($user, 'sess-m', ['pin_locked' => true]);
+
+    expect(fn () => (new PinController)->disable(pinRequest($user, 'sess-m', 'POST', ['pin' => '1234'])))
+        ->toThrow(ValidationException::class);
+
+    expect($user->fresh()->hasPin())->toBeTrue();
+});
+
+it('SECURITY: counts the wrong PINs of disable, so that it cannot be guessed there', function () {
+    config()->set('larafoundry.pin.max_attempts', 3);
+    $user = pinUser('1234');
+    pinSession($user, 'sess-n');
+
+    foreach (['0000', '1111', '2222', '1234'] as $pin) {
+        expect(fn () => (new PinController)->disable(pinRequest($user, 'sess-n', 'POST', ['pin' => $pin])))
+            ->toThrow(ValidationException::class);
+    }
+
+    expect($user->fresh()->hasPin())->toBeTrue();
+});
+
+it('asks the PIN in a session "remember me" has opened by itself', function () {
+    $user = pinUser('1234');
+    $request = pinRequest($user, 'sess-r');
+    $request->session()->put(CheckPinLock::DUE, true);
+
+    expect(runPinLock($request)->isRedirect())->toBeTrue()
+        ->and(UserSession::where('session_id', sid('sess-r'))->first()->pin_locked)->toBeTrue()
+        // The mark is spent, the lock stays until the PIN is given.
+        ->and(runPinLock($request)->isRedirect())->toBeTrue();
+});
+
+it('marks a session opened by the remember cookie, not one signed into by hand', function (bool $recalled) {
+    IlluminateRoute::middleware(['web', 'auth'])->get('/marked', fn () => session()->has(CheckPinLock::DUE) ? 'due' : 'free');
+    $user = pinUser('1234');
+    $user->forceFill(['remember_token' => 'tok'])->save();
+
+    if ($recalled) {
+        $guard = Auth::guard('web');
+        $this->withCookie($guard->getRecallerName(), $user->id.'|tok|'.$guard->hashPasswordForCookie($user->password));
+    } else {
+        Auth::guard('web')->login($user, true);
+    }
+
+    $this->get('/marked')->assertOk()->assertSee($recalled ? 'due' : 'free');
+})->with([true, false]);
 
 it('manual lock flags every session; unlock frees only the current device', function () {
     $user = pinUser('1234');

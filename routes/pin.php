@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Dmitryisaenko\LaraFoundry\Auth\Http\Controllers\PinController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,9 +25,11 @@ Route::middleware(['web', 'auth'])
     ->group(function () {
         Route::get('/', [PinController::class, 'enter'])->name('enter');
         Route::post('check', [PinController::class, 'check'])
-            ->middleware('throttle:10,1')
+            ->middleware(Throttle::named('check', '10,1'))
             ->name('check');
         Route::post('enable', [PinController::class, 'enable'])->name('enable');
-        Route::post('disable', [PinController::class, 'disable'])->name('disable');
+        Route::post('disable', [PinController::class, 'disable'])
+            ->middleware(Throttle::named('pin.disable', '10,1'))
+            ->name('disable');
         Route::post('lock', [PinController::class, 'lock'])->name('lock');
     });

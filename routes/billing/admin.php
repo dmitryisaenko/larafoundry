@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Dmitryisaenko\LaraFoundry\Billing\Admin\Http\Controllers\PaymentController;
 use Dmitryisaenko\LaraFoundry\Billing\Admin\Http\Controllers\PromoCodeController;
+use Dmitryisaenko\LaraFoundry\Support\Throttle;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -35,7 +36,7 @@ Route::middleware((array) config('larafoundry-billing.admin.middleware', ['web',
             // Literal segment declared before the `{promo_code}` routes so it is never
             // shadowed by the model-bound ones; throttled (the donor had no limit).
             Route::get('search-users', [PromoCodeController::class, 'searchUsers'])
-                ->middleware('throttle:'.config('larafoundry-billing.admin.user_search.throttle', '30,1'))
+                ->middleware(Throttle::named('search-users', config('larafoundry-billing.admin.user_search.throttle', '30,1')))
                 ->name('search-users');
 
             Route::get('create', [PromoCodeController::class, 'create'])->name('create');

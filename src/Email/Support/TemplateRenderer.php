@@ -50,6 +50,17 @@ class TemplateRenderer
     }
 
     /**
+     * The same for an HTML body: every value is text there, never markup. Names of
+     * people and companies are written by strangers and travel in our letters.
+     *
+     * @param  array<string, scalar|null>  $data
+     */
+    public function renderHtml(string $template, array $data): string
+    {
+        return $this->render($template, array_map(fn (mixed $value): string => e((string) $value), $data));
+    }
+
+    /**
      * The variable names referenced as `{{name}}` in a template string.
      *
      * Used to validate authored templates against the registry whitelist

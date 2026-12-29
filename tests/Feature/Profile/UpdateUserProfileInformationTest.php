@@ -95,3 +95,18 @@ it('rejects changing the email to the reserved super-admin address', function ()
 
     expect($user->fresh()->email)->toBe('a@x.test');
 });
+
+it('SECURITY: does not send letters to one new address after another', function () {
+    Event::fake([Registered::class]);
+    config()->set('larafoundry.auth.email_changes_per_day', 2);
+    $user = User::create(['name' => 'A', 'email' => 'a@x.test', 'password' => 'secret-pass']);
+    $this->actingAs($user);
+    $change = fn (string $email) => (new UpdateUserProfileInformation)->update($user, ['name' => 'A', 'email' => $email, 'current_password' => 'secret-pass']);
+
+    $change('one@x.test');
+    $change('two@x.test');
+
+    expect(fn () => $change('three@x.test'))->toThrow(ValidationException::class)
+        ->and($user->fresh()->email)->toBe('two@x.test');
+    Event::assertDispatchedTimes(Registered::class, 2);
+});
