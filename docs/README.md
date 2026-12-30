@@ -73,6 +73,7 @@ point at them) and each banner now points forward to its accurate page.
 | Credits through WayForPay | v0.59.0 | [credits.md](credits.md#wayforpay-v0590) |
 | Help (sections, articles, pictures, editor, translation seam, guide from files) | v0.48.0 | [help.md](help.md) |
 | Links between help articles (headings and glossary terms, laid as the help is read) | v0.60.0 | [help.md](help.md#links-between-articles) |
+| Corrections from the pages (another wording for a selected text, screenshots, one console for many projects) | v0.61.0 | [corrections.md](corrections.md) |
 | SEO kit | 5.x | [seo.md](seo.md) |
 | Onboarding checklist | 5.x | [onboarding.md](onboarding.md) |
 | First-login setup wizard (steps by part, skip until next login, host steps and parts) | v0.49.0 | [setup-wizard.md](setup-wizard.md) |

@@ -49,6 +49,8 @@ use Dmitryisaenko\LaraFoundry\Billing\Support\NullEntitlementResolver;
 use Dmitryisaenko\LaraFoundry\Billing\Support\PaymentGatewayManager;
 use Dmitryisaenko\LaraFoundry\Billing\Support\PlanEntitlementResolver;
 use Dmitryisaenko\LaraFoundry\Console\Commands\InstallCommand;
+use Dmitryisaenko\LaraFoundry\Corrections\Console\Commands\SyncCorrectionsCommand;
+use Dmitryisaenko\LaraFoundry\Corrections\Support\CorrectionRules;
 use Dmitryisaenko\LaraFoundry\Credits\Console\Commands\SyncLiqPayPurchasesCommand;
 use Dmitryisaenko\LaraFoundry\Credits\Console\Commands\SyncWayForPayPurchasesCommand;
 use Dmitryisaenko\LaraFoundry\Credits\Console\Commands\VerifyCreditsCommand;
@@ -163,6 +165,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Routing\Router;
@@ -198,6 +201,7 @@ class LaraFoundryServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/larafoundry-legal.php', 'larafoundry-legal');
         $this->mergeConfigFrom(__DIR__.'/../config/larafoundry-seo.php', 'larafoundry-seo');
         $this->mergeConfigFrom(__DIR__.'/../config/larafoundry-help.php', 'larafoundry-help');
+        $this->mergeConfigFrom(__DIR__.'/../config/larafoundry-corrections.php', 'larafoundry-corrections');
 
         // Default, dependency-free device fingerprinting. A host may rebind this
         // contract to a richer parser.
@@ -583,6 +587,7 @@ class LaraFoundryServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../routes/seo.php');
         $this->loadRoutesFrom(__DIR__.'/../routes/onboarding.php');
         $this->loadRoutesFrom(__DIR__.'/../routes/setup.php');
+        $this->loadRoutesFrom(__DIR__.'/../routes/corrections.php');
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'larafoundry');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'larafoundry');
 
@@ -608,6 +613,7 @@ class LaraFoundryServiceProvider extends ServiceProvider
         $this->bootLegal();
         $this->bootHelp();
         $this->bootSetupWizard();
+        $this->bootCorrections();
 
         if ($this->app->runningInConsole()) {
             $this->registerPublishing();
@@ -624,6 +630,7 @@ class LaraFoundryServiceProvider extends ServiceProvider
                 SyncLiqPayPurchasesCommand::class,
                 SyncWayForPayPurchasesCommand::class,
                 LoadHelpGuideCommand::class,
+                SyncCorrectionsCommand::class,
             ]);
         }
     }
@@ -838,6 +845,32 @@ class LaraFoundryServiceProvider extends ServiceProvider
     protected function bootSetupWizard(): void
     {
         Event::listen(Login::class, fn (Login $event) => $this->app->make(SetupWizard::class)->markLogin($event));
+    }
+
+    /**
+     * Corrections sent from the pages (v0.61.0): the tags a host puts into its
+     * templates, the limit on sending and the exchange with the console. The
+     * exchange puts itself on the schedule, so switching the corrections on is a
+     * matter of `.env` alone.
+     */
+    protected function bootCorrections(): void
+    {
+        Blade::directive('larafoundryCorrections', fn (string $given) => '<?php echo app(\\Dmitryisaenko\\LaraFoundry\\Corrections\\Support\\CorrectionsOnPage::class)->script('.$given.'); ?>');
+        Blade::directive('larafoundryCorrectionsHint', fn () => '<?php echo app(\\Dmitryisaenko\\LaraFoundry\\Corrections\\Support\\CorrectionsOnPage::class)->hint(); ?>');
+
+        RateLimiter::for('larafoundry-corrections', function (Request $request) {
+            $ip = (string) $request->ip();
+            // A whole IPv6 network is one visitor: each has more addresses than anybody could count.
+            $network = str_contains($ip, ':') ? bin2hex(substr((string) inet_pton($ip), 0, 8)) : $ip;
+
+            return [Limit::perMinute(60)->by('minute:'.$network), Limit::perHour(400)->by('hour:'.$network)];
+        });
+
+        if (CorrectionRules::enabled()) {
+            $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+                $schedule->command(SyncCorrectionsCommand::class)->everyFiveMinutes()->withoutOverlapping(10);
+            });
+        }
     }
 
     /**
@@ -1119,6 +1152,10 @@ class LaraFoundryServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../config/larafoundry-help.php' => config_path('larafoundry-help.php'),
         ], 'larafoundry-help-config');
+
+        $this->publishes([
+            __DIR__.'/../config/larafoundry-corrections.php' => config_path('larafoundry-corrections.php'),
+        ], 'larafoundry-corrections-config');
 
         $this->publishes([
             __DIR__.'/../resources/js/Pages' => resource_path('js/Pages'),

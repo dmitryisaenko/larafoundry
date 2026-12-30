@@ -163,6 +163,8 @@ export function installI18n(app, pageProps = {}) {
     app.config.globalProperties.$t = translate;
     // Plain JS outside components (legacy compatibility).
     globalThis.t = translate;
+    // For resources/js/corrections.js, which a page loads apart from the bundle: a text of the program is told by its phrase.
+    globalThis.laraFoundryPhrases = () => i18n.global.getLocaleMessage(i18n.global.locale.value);
 
     // Keep the active locale in sync with what the backend re-shares on every
     // Inertia visit. The LocaleSwitcher POSTs to change the session locale and
@@ -177,7 +179,14 @@ export function installI18n(app, pageProps = {}) {
     // bfcache restores, which fire `navigate` only (no `success`). Both carry the
     // same `{ detail: { page } }` payload and `applyLocaleFromProps` is
     // idempotent, so the overlap on a normal forward visit is harmless.
-    const sync = (event) => applyLocaleFromProps(i18n, event.detail.page?.props ?? {});
+    //
+    // The page drawn is kept for resources/js/corrections.js, as the phrases above.
+    let component = '';
+    globalThis.laraFoundryPage = () => component;
+    const sync = (event) => {
+        component = event.detail.page?.component ?? component;
+        applyLocaleFromProps(i18n, event.detail.page?.props ?? {});
+    };
     router.on('success', sync);
     router.on('navigate', sync);
 
