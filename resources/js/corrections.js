@@ -292,6 +292,20 @@ function keepInSight(dialog) {
     dialog.addEventListener('close', () => { for (const name of ['resize', 'scroll']) seenNow.removeEventListener(name, fit); });
 }
 
+/** A place for our windows where the styles of the page do not reach. */
+function ownRoot() {
+    const host = document.createElement('div');
+    host.lang = document.documentElement.lang;
+    const root = host.attachShadow({ mode: 'open' });
+    const look = new CSSStyleSheet();
+    look.replaceSync(LOOK);
+    root.adoptedStyleSheets = [look];
+    // From outside every key pressed in the window comes from a plain element: the shortcuts of the page would take the letters.
+    for (const name of ['keydown', 'keyup', 'keypress']) host.addEventListener(name, (e) => e.stopPropagation());
+
+    return { host, root };
+}
+
 /**
  * @param {{at: string, program: boolean, words: object, title: string, thanks: string, known: boolean, content: Node[], tools?: Node[], collect: () => object|string}} given
  *   `collect` gives what is to be sent, or why there is nothing to send; `tools` stand in the last row, before the sending
@@ -310,16 +324,9 @@ function openWindow({ at, program, words, way, title, thanks, known, content, to
     const dialog = element('dialog', [isDark() && 'dark', phone && 'phone'].filter(Boolean).join(' '), form);
     dialog.setAttribute('aria-label', title);
 
-    const host = document.createElement('div');
-    host.lang = document.documentElement.lang;
+    const { host, root } = ownRoot();
     host.dataset.correctionsWindow = '';
-    const root = host.attachShadow({ mode: 'open' });
-    const look = new CSSStyleSheet();
-    look.replaceSync(LOOK);
-    root.adoptedStyleSheets = [look];
     root.append(dialog);
-    // From outside every key pressed in the window comes from a plain element: the shortcuts of the page would take the letters.
-    for (const name of ['keydown', 'keyup', 'keypress']) host.addEventListener(name, (e) => e.stopPropagation());
 
     close.addEventListener('click', () => dialog.close());
     dialog.addEventListener('close', () => host.remove());
@@ -414,7 +421,7 @@ function lettersOf(canvas) {
  * A screenshot and what is done to it: `{line, width}` of the marker, `{number, at, radius}`, `{crop}`. All in the points of
  * the screenshot as it came, so each may be taken back, whatever was done after. Throws when the file is no picture.
  */
-async function pictureOf(file) {
+export async function pictureOf(file) {
     const image = await createImageBitmap(file);
     const canvas = drawnAnew(image, Math.min(1, Math.sqrt(POINTS / (image.width * image.height))));
     const marks = [];
@@ -722,6 +729,30 @@ function look(picture, { words, root, tools, next, numbered, forgotten }) {
     choose(tools.chosen);
     preview();
     show(0);
+}
+
+/**
+ * The same tools for a program of ours with a window of its own (v0.65.0): it keeps what pictureOf() gave it, shows that here as many
+ * times as it is asked to, and takes the result from `picture.data()`. What was done may be taken back while it keeps the picture.
+ *
+ * @param {{words: object, tools?: {chosen: string|null}, next?: () => number, numbered?: (n: number) => void, forgotten?: (n: number) => void}} given
+ *   `words` - marker, crop, number, undo, done, marker_how, crop_how, number_how, added; the rest as in look()
+ * @returns {Promise<boolean>} once it is closed: whether anything was done to it since it was opened
+ */
+export function openPicture(picture, { words, tools = { chosen: null }, next = () => 1, numbered = () => {}, forgotten = () => {} }) {
+    const { host, root } = ownRoot();
+    element('div', '', picture.canvas); // the canvas goes back to where it was taken from
+    const before = [...picture.marks];
+    document.body.append(host);
+
+    return new Promise((closed) => {
+        // `close` does not go up: it is caught on its way down.
+        root.addEventListener('close', () => {
+            host.remove();
+            closed(before.length !== picture.marks.length || before.some((mark, n) => mark !== picture.marks[n]));
+        }, true);
+        look(picture, { words, root, tools, next, numbered, forgotten });
+    });
 }
 
 /** A remark about the page: words, screenshots or both. */

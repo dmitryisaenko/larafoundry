@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { combinationOf, selected, setUpCorrections, touched } from '../resources/js/corrections.js';
+import { combinationOf, openPicture, pictureOf, selected, setUpCorrections, touched } from '../resources/js/corrections.js';
 
 const words = { title: 'Suggest', was: 'Now', proposed: 'Replace with', send: 'Send', close: 'Close', sent: 'Thanks', same: 'Same', failed: 'Failed', many: 'Many', remark: 'What is wrong', message: 'Describe', add: 'Add', add_touch: 'Choose', empty: 'Empty', most: 'Most', unreadable: 'Bad', added: 'Screenshot', edit: 'Edit', marker: 'Marker', marker_how: 'Draw', crop: 'Crop', crop_how: 'Frame', number: 'Number', number_how: 'Press', undo: 'Undo', done: 'Done', tag: 'How soon', normal: 'Normal', important: 'Important', urgent: 'Urgent' };
 const answer = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
@@ -324,5 +324,28 @@ describe('a screenshot', () => {
         at('pointerup', 60, 10);
 
         expect(inWindow('.undo').disabled).toBe(true);
+    });
+
+    it('is opened by a program of ours without the window, keeps what was done and says whether anything was', async () => {
+        const picture = await pictureOf({});
+        const numbered = vi.fn();
+        const own = (css) => [...document.body.children].map((el) => el.shadowRoot?.querySelector(`.view ${css}`)).find(Boolean);
+
+        let closed = openPicture(picture, { words, next: () => 7, numbered });
+        own('.done').click();
+        expect(await closed).toBe(false);
+
+        closed = openPicture(picture, { words, next: () => 7, numbered });
+        own('.number').click();
+        own('canvas').dispatchEvent(new MouseEvent('click', { clientX: 50, clientY: 50, bubbles: true }));
+        expect(await closed).toBe(true);
+        expect(numbered).toHaveBeenCalledWith(7);
+        expect(own('canvas')).toBeUndefined(); // nothing of it is left on the page
+
+        closed = openPicture(picture, { words });
+        own('.undo').click();
+        own('.done').click();
+        expect(await closed).toBe(true);
+        expect(picture.marks).toEqual([]);
     });
 });

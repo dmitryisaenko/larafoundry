@@ -63,6 +63,18 @@ The frame of the cropping stands there as soon as it is asked for, a tenth from 
 pulled, inside it is moved as a whole. Only "Done" cuts, any other button takes the frame away.
 All of it is drawn on the picture before it is sent: neither the server nor the console knows of it.
 
+A program of yours that takes pictures in a window of its own has the same tools (v0.65.0), without the rest of the module:
+
+```js
+import { openPicture, pictureOf } from '@dmitryisaenko/larafoundry/resources/js/corrections.js';
+
+const picture = await pictureOf(file); // throws when the file is no picture
+if (await openPicture(picture, { words })) picture.data(); // a data: address of the result, webp or jpeg
+```
+
+Kept, the same `picture` may be opened again, and what was done is still taken back. `words` are those of
+`lang/*/corrections.php`; `next`, `numbered` and `forgotten` tie the numbers to a text of yours.
+
 There is nothing to build: the script is served by the core at an address that changes with it, so it is the same on the
 pages with a bundle and without one. It stands in a shadow root and brings its own look, light or dark after the page.
 
