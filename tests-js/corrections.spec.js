@@ -188,6 +188,7 @@ describe('a screenshot', () => {
         at('pointerup', ...spots.at(-1));
         inWindow('.stage').dispatchEvent(new MouseEvent('click', { bubbles: true })); // a mouse adds it, and to the stage that held it
     };
+    const frame = () => ['left', 'top', 'width', 'height'].map((side) => `${Math.round(parseFloat(inWindow('.frame').style[side]))}px`);
     const number = (x, y) => {
         inWindow('.open').click();
         if (inWindow('.number').getAttribute('aria-pressed') !== 'true') inWindow('.number').click();
@@ -263,9 +264,13 @@ describe('a screenshot', () => {
     it('is cropped to the frame, marked, and goes as it is then seen', async () => {
         inWindow('.open').click();
         inWindow('.crop').click();
-        drag([10, 10], [12, 12]); // a press and not a frame
-        expect([inWindow('.stage canvas').width, inWindow('.undo').disabled]).toEqual([400, true]);
-        drag([150, 75], [50, 25]);
+        expect(frame()).toEqual(['20px', '10px', '160px', '80px']); // there at once, a tenth from every side
+        drag([20, 10], [50, 25]); // its corner
+        drag([180, 60], [150, 60]); // its right edge
+        drag([100, 88], [100, 73]); // and the lower one
+        expect(frame()).toEqual(['50px', '25px', '100px', '50px']);
+        expect([inWindow('.stage canvas').width, inWindow('.undo').disabled]).toEqual([400, true]); // not cut yet
+        inWindow('.done').click();
         expect([inWindow('.stage canvas').width, inWindow('.stage canvas').height]).toEqual([200, 100]);
         expect(inWindow('.crop').getAttribute('aria-pressed')).toBe('false');
 
@@ -280,6 +285,33 @@ describe('a screenshot', () => {
         await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
         expect(sent(1).pictures).toEqual(['data:image/webp;base64,200x100']);
         expect(canvas().style.width).toBe('');
+    });
+
+    it('has a frame that moves as a whole, stays within the picture and is never pulled inside out', () => {
+        inWindow('.open').click();
+        inWindow('.crop').click();
+        drag([100, 50], [110, 55], [400, -300]);
+        expect(frame()).toEqual(['40px', '0px', '160px', '80px']);
+        drag([100, 78], [100, -500]);
+        expect(frame()).toEqual(['40px', '0px', '160px', '40px']);
+        at('pointerdown', 100, 20);
+        at('pointermove', 60, 20);
+        at('pointerdown', 90, 90, { pointerId: 2, isPrimary: false }); // two fingers move the picture and not the frame
+        expect(frame()).toEqual(['40px', '0px', '160px', '40px']);
+    });
+
+    it('is not cut without Done: any other button takes the frame away', () => {
+        inWindow('.open').click();
+        for (const name of ['crop', 'marker', 'number']) {
+            inWindow('.crop').click();
+            drag([180, 50], [120, 50]);
+            inWindow(`.${name}`).click();
+            expect([inWindow('.stage canvas').width, inWindow('.frame').hidden]).toEqual([400, true]);
+        }
+        inWindow('.crop').click();
+        expect(frame()).toEqual(['20px', '10px', '160px', '80px']);
+        inWindow('.done').click();
+        expect([inWindow('.stage canvas').width, inWindow('.undo').disabled, inWindow('.view') === null]).toEqual([320, false, false]);
     });
 
     it('is not drawn on by the finger that comes to move it', () => {

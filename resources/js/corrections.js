@@ -28,6 +28,10 @@ const BLOCKS = 'p, li, h1, h2, h3, h4, dt, dd, td, th, figcaption, blockquote, s
 // Seen on a light screenshot and on a dark one, and the letters under the marker stay legible.
 const MARKER = { colour: '#ffc800', strength: 0.45, width: 20 };
 const NUMBER = { colour: '#d3203f', radius: 15 };
+// The frame of the cropping, in shares of the picture: how it stands when it comes; and how near to its edge a finger takes it, in points of the screen.
+const FRAME = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
+const GRIP = 30;
+const NARROWEST = 40;
 const FIELDS = 'input, textarea, select, [contenteditable]';
 
 const plain = (text) => text.replace(/\s+/g, ' ');
@@ -175,7 +179,8 @@ input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pictures { display: flex; flex: none; gap: 14px; padding: 8px 8px 0 0; overflow-x: auto; }
 .pictures:empty { display: none; }
 .picture { position: relative; flex: none; }
-.picture canvas { display: block; min-width: 2.5rem; max-width: 8rem; height: 4rem; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 8px; }
+/* Twice as large as they were till v0.64.0, but not from the room of the words: a keyboard leaves half of the screen. */
+.picture canvas { display: block; min-width: 3rem; max-width: 16rem; height: clamp(4rem, calc((var(--room) - 20rem) / 2), 8rem); object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 8px; }
 .open { position: relative; display: block; min-height: 0; padding: 0; background: none; cursor: zoom-in; }
 .away { position: absolute; top: -8px; right: -10px; width: 28px; min-height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--ground); font-size: 17px; line-height: 1; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 15px; }
@@ -190,7 +195,20 @@ input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .paper { position: relative; flex: none; margin: auto; overflow: hidden; }
 .paper canvas { display: block; cursor: zoom-in; }
 .trace { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: ${MARKER.colour}; opacity: ${MARKER.strength}; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.frame { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .6); pointer-events: none; }
+.frame { position: absolute; outline: 1px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .6); pointer-events: none; }
+.frame i { position: absolute; width: 24px; height: 24px; border: 0 solid #fff; filter: drop-shadow(0 0 1px rgb(0 0 0 / .8)); }
+.frame [class*=n] { top: 0; border-top-width: 5px; }
+.frame [class*=s] { bottom: 0; border-bottom-width: 5px; }
+.frame [class*=w] { left: 0; border-left-width: 5px; }
+.frame [class*=e] { right: 0; border-right-width: 5px; }
+.frame :is(.n, .s) { left: calc(50% - 12px); }
+.frame :is(.w, .e) { top: calc(50% - 12px); }
+.stage[data-grip] :is(.paper, canvas) { cursor: move; }
+.stage[data-grip=''], .stage[data-grip=''] * { cursor: default; }
+.stage:is([data-grip=n], [data-grip=s]), .stage:is([data-grip=n], [data-grip=s]) * { cursor: ns-resize; }
+.stage:is([data-grip=w], [data-grip=e]), .stage:is([data-grip=w], [data-grip=e]) * { cursor: ew-resize; }
+.stage:is([data-grip=nw], [data-grip=se]), .stage:is([data-grip=nw], [data-grip=se]) * { cursor: nwse-resize; }
+.stage:is([data-grip=ne], [data-grip=sw]), .stage:is([data-grip=ne], [data-grip=sw]) * { cursor: nesw-resize; }
 .how { position: absolute; right: 0; bottom: 76px; left: 0; width: fit-content; max-width: calc(100vw - 24px); margin: 0 auto; padding: 6px 14px; border-radius: 10px; background: rgb(0 0 0 / .75); font-size: 15px; text-align: center; pointer-events: none; }
 .how:empty { display: none; }
 .bar { display: flex; flex: none; justify-content: center; gap: 4px; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); background: #10141f; }
@@ -465,6 +483,9 @@ const within = (n, least, most) => Math.min(Math.max(n, least), most);
  *
  * A number closes the picture at once: its line in the text is waiting. The tool stays chosen for the next one.
  *
+ * The frame of the cropping stands there as soon as it is asked for (v0.64.0): its edges and corners are pulled, inside it is
+ * moved as a whole. Two steps, and nothing is cut without the second: only Done cuts, any other button takes the frame away.
+ *
  * @param {{words: object, root: ShadowRoot, tools: {chosen: string|null}, next: () => number, numbered: (n: number) => void, forgotten: (n: number) => void}} given
  */
 function look(picture, { words, root, tools, next, numbered, forgotten }) {
@@ -473,7 +494,7 @@ function look(picture, { words, root, tools, next, numbered, forgotten }) {
     const trace = drawing('');
     trace.removeAttribute('viewBox'); // it is drawn in the points of the screen
     trace.setAttribute('class', 'trace');
-    const frame = element('div', 'frame');
+    const frame = element('div', 'frame', ...['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map((side) => element('i', side)));
     const paper = element('div', 'paper', canvas, trace, frame);
     const stage = element('div', 'stage', paper);
     const how = element('p', 'how');
@@ -494,14 +515,23 @@ function look(picture, { words, root, tools, next, numbered, forgotten }) {
         number: tool('number', count),
     };
     const undo = button('undo', drawing('m8 5-4 4 4 4', 'M4 9h10a5 5 0 0 1 0 10h-3'), takeBack);
-    const bar = element('div', 'bar', ...Object.values(buttons), undo, button('done', drawing('m5 12.5 4.5 4.5L19 7.5'), () => view.close()));
+    const bar = element('div', 'bar', ...Object.values(buttons), undo, button('done', drawing('m5 12.5 4.5 4.5L19 7.5'), () => (framed ? cut() : view.close())));
     const view = element('dialog', 'view', stage, how, bar);
     view.setAttribute('aria-label', words.added);
 
+    let framed = null; // the frame while it is there, 0 to 1 of the picture
     function choose(name) {
+        if (name !== 'crop') framed = null;
+        else if (!framed) {
+            framed = { ...FRAME };
+            show(0); // all of it is in sight
+        }
         tools.chosen = name;
         for (const [its, one] of Object.entries(buttons)) one.setAttribute('aria-pressed', String(its === name));
         stage.classList.toggle('drawing', name !== null);
+        if (name === 'crop') stage.dataset.grip = '';
+        else delete stage.dataset.grip;
+        place();
         how.textContent = name ? words[`${name}_how`] : '';
         count.textContent = next();
         undo.disabled = !picture.marks.length;
@@ -517,6 +547,22 @@ function look(picture, { words, root, tools, next, numbered, forgotten }) {
         canvas.style.height = `${canvas.height * scale}px`;
         stage.scrollLeft = paper.offsetLeft + x * paper.offsetWidth - left;
         stage.scrollTop = paper.offsetTop + y * paper.offsetHeight - top;
+        place();
+    }
+    function place() {
+        frame.hidden = !framed;
+        if (!framed) return;
+        const [w, h] = [canvas.width * scale, canvas.height * scale];
+        Object.assign(frame.style, { left: `${framed.x * w}px`, top: `${framed.y * h}px`, width: `${framed.width * w}px`, height: `${framed.height * h}px` });
+    }
+    function cut() {
+        const { x, y, width, height } = framed;
+        choose(null);
+        if (width > 0.999 && height > 0.999) return; // all of it stays
+        const [left, top] = pointOf([x, y]).map(Math.floor);
+        picture.add({ crop: { x: left, y: top, width: Math.max(1, Math.round(width * canvas.width)), height: Math.max(1, Math.round(height * canvas.height)) } });
+        undo.disabled = false;
+        show(0);
     }
     /** Where on the paper that is, 0 to 1. */
     const spot = (x, y) => {
@@ -535,6 +581,37 @@ function look(picture, { words, root, tools, next, numbered, forgotten }) {
         return [kept.x + x * kept.width, kept.y + y * kept.height];
     };
 
+    /** What of the frame is under the finger: a corner or an edge by its sides (`nw`, `s`), `move` inside it, '' beside it. */
+    function gripAt(clientX, clientY) {
+        const box = paper.getBoundingClientRect();
+        const side = (at, from, size, names) => {
+            const near = Math.min(GRIP, size / 3); // a small frame is still moved by its middle
+            const [first, last] = [at - from, at - from - size];
+            if (first < -GRIP || last > GRIP) return null;
+
+            return first < near ? names[0] : last > -near ? names[1] : '';
+        };
+        const across = side(clientX - box.left, framed.x * box.width, framed.width * box.width, 'we');
+        const down = side(clientY - box.top, framed.y * box.height, framed.height * box.height, 'ns');
+
+        return across === null || down === null ? '' : down + across || 'move';
+    }
+    /** The frame as it was put under the finger, gone with it that far (in shares of the picture). */
+    function pull(was, grip, dx, dy) {
+        const axis = (from, size, by, [first, last], least) => {
+            const to = from + size;
+            if (grip === 'move') return [within(from + by, 0, 1 - size), size];
+            if (grip.includes(first)) { const at = within(from + by, 0, to - least); return [at, to - at]; }
+            if (grip.includes(last)) return [from, within(to + by, from + least, 1) - from];
+
+            return [from, size];
+        };
+        const [x, width] = axis(was.x, was.width, dx, 'we', Math.min(was.width, NARROWEST / (canvas.width * scale)));
+        const [y, height] = axis(was.y, was.height, dy, 'ns', Math.min(was.height, NARROWEST / (canvas.height * scale)));
+        framed = { x, y, width, height };
+        place();
+    }
+
     // What is being drawn: the finger and its spots. The picture itself is touched when the finger is lifted.
     let drawn = null;
     let justDrawn = false; // a mouse adds a click to what it has drawn, and that one is not a press
@@ -544,51 +621,47 @@ function look(picture, { words, root, tools, next, numbered, forgotten }) {
         const line = tools.chosen === 'marker' ? spots.map(([x, y]) => `${x * w} ${y * h}`) : [];
         trace.firstChild.setAttribute('d', line.length ? `M${line.join('L')}L${line.at(-1)}` : '');
         trace.setAttribute('stroke-width', MARKER.width);
-        frame.hidden = tools.chosen !== 'crop' || spots.length < 2;
-        if (frame.hidden) return;
-        const { x, y, width, height } = around(spots);
-        Object.assign(frame.style, { left: `${x * w}px`, top: `${y * h}px`, width: `${width * w}px`, height: `${height * h}px` });
     }
-    /** Between where the finger was put down and where it is. */
-    const around = (spots) => {
-        const [[a, b], [c, d]] = [spots[0], spots.at(-1)];
-
-        return { x: Math.min(a, c), y: Math.min(b, d), width: Math.abs(a - c), height: Math.abs(b - d) };
+    const drop = () => {
+        if (drawn?.was) framed = drawn.was;
+        drawn = null;
+        preview();
+        place();
     };
-    const drop = () => { drawn = null; preview(); };
 
     stage.addEventListener('pointerdown', (e) => {
         justDrawn = false;
         if (drawn) return drop(); // a second finger: the picture is being moved
         const [x, y] = onStage(e.clientX, e.clientY);
         if (!['marker', 'crop'].includes(tools.chosen) || e.button || !e.isPrimary || x > stage.clientWidth || y > stage.clientHeight) return;
+        const grip = framed && gripAt(e.clientX, e.clientY);
+        if (grip === '') return;
         stage.setPointerCapture?.(e.pointerId);
-        drawn = { finger: e.pointerId, spots: [spot(e.clientX, e.clientY)] };
+        if (grip) stage.dataset.grip = grip;
+        drawn = { finger: e.pointerId, spots: [spot(e.clientX, e.clientY)], ...(grip && { grip, was: framed, from: [e.clientX, e.clientY] }) };
         how.textContent = '';
         preview();
     });
     stage.addEventListener('pointermove', (e) => {
+        if (!drawn && framed && e.pointerType !== 'touch') stage.dataset.grip = gripAt(e.clientX, e.clientY);
         if (e.pointerId !== drawn?.finger) return;
+        if (drawn.grip) {
+            const { was, grip, from } = drawn;
+
+            return pull(was, grip, (e.clientX - from[0]) / (canvas.width * scale), (e.clientY - from[1]) / (canvas.height * scale));
+        }
         drawn.spots.push(spot(e.clientX, e.clientY));
         preview();
     });
     stage.addEventListener('pointerup', (e) => {
         if (e.pointerId !== drawn?.finger) return;
-        const { spots } = drawn;
-        drop();
+        const { spots, grip } = drawn;
+        drawn = null; // and not drop(): the frame stays where it was pulled
+        preview();
         justDrawn = true;
-        if (tools.chosen === 'marker') {
-            picture.add({ line: spots.map(pointOf), width: MARKER.width / scale });
-            undo.disabled = false;
-
-            return;
-        }
-        const { x, y, width, height } = around(spots);
-        if (Math.min(width * canvas.width, height * canvas.height) * scale < 16) return choose('crop'); // a press, not a frame
-        const [left, top] = pointOf([x, y]).map(Math.floor);
-        picture.add({ crop: { x: left, y: top, width: Math.max(1, Math.round(width * canvas.width)), height: Math.max(1, Math.round(height * canvas.height)) } });
-        choose(null);
-        show(0);
+        if (grip) return;
+        picture.add({ line: spots.map(pointOf), width: MARKER.width / scale });
+        undo.disabled = false;
     });
     stage.addEventListener('pointercancel', drop);
     stage.addEventListener('click', (e) => {

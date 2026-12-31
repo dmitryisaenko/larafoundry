@@ -59,6 +59,8 @@ A screenshot opens over the whole screen at a press (v0.63.0). There it is made 
 and **numbered**: a press on a place puts the next number there, closes the screenshot at once and begins a line with the same
 number in the text, "2. ", where the person goes on writing. The count is one for all the screenshots of a correction and for
 what is numbered by hand, so a number means one place. The last thing is taken back by a button or Ctrl+Z, a cropping too.
+The frame of the cropping stands there as soon as it is asked for, a tenth from every side (v0.64.0): its edges and corners are
+pulled, inside it is moved as a whole. Only "Done" cuts, any other button takes the frame away.
 All of it is drawn on the picture before it is sent: neither the server nor the console knows of it.
 
 There is nothing to build: the script is served by the core at an address that changes with it, so it is the same on the

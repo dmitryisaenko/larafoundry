@@ -27,7 +27,7 @@ return [
     'marker' => 'Marker',
     'marker_how' => 'Draw over the screenshot',
     'crop' => 'Crop',
-    'crop_how' => 'Frame what is to stay',
+    'crop_how' => 'Pull the frame, then press Done',
     'number' => 'Number',
     'number_how' => 'Press a place: the number goes into the text too',
     'undo' => 'Undo',
