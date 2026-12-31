@@ -125,36 +125,64 @@ function isDark() {
 
 const LOOK = `
 :host { all: initial; }
-dialog { --ground: #fff; --ink: #17203a; --soft: #56607a; --line: #c9d1e2; --field: #fff; --quiet: #f2f4f9; --main: #2f55c8; --on-main: #fff;
-    box-sizing: border-box; width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); margin: auto; padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px;
+dialog { --room: 100dvh; --from: 0px; --ground: #fff; --ink: #17203a; --soft: #56607a; --line: #c9d1e2; --field: #fff; --quiet: #f2f4f9; --main: #2f55c8; --on-main: #fff;
+    box-sizing: border-box; width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(var(--room) - 1.5rem); margin: auto; padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px;
     background: var(--ground); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .3); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: start; }
 dialog.dark { --ground: #1b2233; --ink: #eef1f8; --soft: #a9b3c9; --line: #3a4560; --field: #141a28; --quiet: #242d42; --main: #8fb0ff; --on-main: #0d1a3d; color-scheme: dark; }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 * { box-sizing: border-box; }
-form { display: grid; gap: 16px; padding: 18px 20px 20px; }
-header, .end { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+dialog.phone { width: calc(100vw - 1rem); height: calc(var(--room) - 1rem); max-height: none; margin: calc(var(--from) + .5rem) auto 0; }
+form { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px; }
+.phone form { min-height: 100%; gap: 8px; padding: 12px; }
+header, .end { display: flex; align-items: center; gap: 8px; }
+header { justify-content: space-between; }
 h2, p, fieldset { margin: 0; padding: 0; border: 0; }
 h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
 button { min-height: 44px; border: 0; border-radius: 10px; font: inherit; color: inherit; cursor: pointer; }
 .close { flex: none; width: 44px; margin: -6px -10px -6px 0; background: none; font-size: 26px; line-height: 1; color: var(--soft); }
-.send { flex: none; padding: 0 20px; background: var(--main); color: var(--on-main); font-weight: 600; }
+.send { flex: none; margin-left: auto; padding: 0 20px; background: var(--main); color: var(--on-main); font-weight: 600; }
+.phone .send { padding: 0 14px; }
 .send:disabled { opacity: .5; cursor: default; }
 :is(button, textarea):focus-visible, :is(.add, .tags label):focus-within { outline: 2px solid var(--main); outline-offset: 2px; }
-.name, legend, .outcome, .add { padding: 0; font-size: 15px; color: var(--soft); }
+.name, .outcome, .tip { padding: 0; font-size: 15px; color: var(--soft); }
+.outcome { color: var(--ink); }
+.outcome:empty, [hidden] { display: none !important; }
 .was { max-height: 25dvh; margin-top: 4px; padding: 8px 12px; overflow-y: auto; border-radius: 10px; background: var(--quiet); white-space: pre-line; overflow-wrap: anywhere; }
-textarea { display: block; width: 100%; min-height: 7rem; max-height: 40dvh; margin-top: 4px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
-.add { display: flex; align-items: center; justify-content: center; min-height: 76px; padding: 12px 16px; border: 2px dashed var(--line); border-radius: 10px; text-align: center; cursor: pointer; }
-.add.over { border-color: var(--main); }
+.phone .was { max-height: 5.5rem; }
+textarea { display: block; width: 100%; min-height: 9rem; max-height: 45dvh; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; field-sizing: content; }
+textarea::placeholder { color: var(--soft); opacity: 1; }
+textarea.over { border: 2px dashed var(--main); }
+.phone textarea { flex: 1 0 6rem; height: 0; min-height: 6rem; max-height: none; resize: none; field-sizing: fixed; }
+.add, .soon { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: none; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.what::after { content: ':'; }
+.add span { margin-left: 5px; }
+.add svg { display: none; width: 22px; height: 22px; margin-left: 4px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.phone .add { padding: 0 10px; }
+.phone .add svg { display: block; }
+.phone .add span { display: none; }
+.phone .soon { min-width: 0; padding: 0 10px; text-align: start; line-height: 1.25; }
+.phone .said { display: grid; min-width: 0; }
+.phone .what { overflow: hidden; font-size: 12px; font-weight: 400; color: var(--soft); text-overflow: ellipsis; }
+.phone .what::after { content: none; }
+.soon::after { content: ''; width: 6px; height: 6px; margin: -3px 2px 0 9px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.soon[aria-expanded=true]::after { margin-top: 4px; transform: rotate(225deg); }
+.soon.chosen { border-color: var(--main); font-weight: 600; }
 input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.pictures { display: flex; flex-wrap: wrap; gap: 14px; }
+.pictures { display: flex; flex: none; gap: 14px; padding: 8px 8px 0 0; overflow-x: auto; }
 .pictures:empty { display: none; }
-.picture { position: relative; }
-canvas { display: block; max-width: 11rem; max-height: 6.5rem; border: 1px solid var(--line); border-radius: 8px; }
-.away { position: absolute; top: -12px; right: -12px; width: 32px; min-height: 32px; border: 1px solid var(--line); border-radius: 50%; background: var(--ground); font-size: 18px; line-height: 1; }
-.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; font-size: 15px; }
+.picture { position: relative; flex: none; }
+.picture canvas { display: block; min-width: 2.5rem; max-width: 8rem; height: 4rem; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 8px; }
+.open { display: block; min-height: 0; padding: 0; background: none; cursor: zoom-in; }
+.away { position: absolute; top: -8px; right: -10px; width: 28px; min-height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--ground); font-size: 17px; line-height: 1; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 15px; }
 .tags label { display: flex; align-items: center; min-height: 44px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; }
 .tags label:has(:checked) { border-color: var(--main); background: var(--main); color: var(--on-main); font-weight: 600; }
-.outcome { flex: 1; min-width: 0; }
+.view { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; background: rgb(0 0 0 / .9); overflow: hidden; }
+.stage { display: flex; width: 100%; height: 100%; padding: 8px; overflow: auto; }
+.stage canvas { max-width: 100%; max-height: 100%; margin: auto; cursor: zoom-in; }
+.stage.whole { padding: 0; }
+.stage.whole canvas { max-width: none; max-height: none; cursor: zoom-out; }
+.view .close { position: absolute; top: 10px; right: 10px; margin: 0; border-radius: 50%; background: rgb(0 0 0 / .65); color: #fff; }
 `;
 
 function element(name, className, ...children) {
@@ -165,23 +193,72 @@ function element(name, className, ...children) {
     return el;
 }
 
-/** How soon it is to be done: only for one of us. The choice is `normal` until another is made. */
-function tags(words) {
-    const choices = ['normal', 'important', 'urgent'].map((tag) => {
-        const radio = element('input');
-        Object.assign(radio, { type: 'radio', name: 'tag', value: tag, checked: tag === 'normal' });
+function drawing(...lines) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const line of lines) {
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', line);
+        svg.append(path);
+    }
 
-        return element('label', '', radio, words[tag]);
-    });
-
-    return element('fieldset', '', element('legend', '', words.tag), element('div', 'tags', ...choices));
+    return svg;
 }
 
 /**
- * @param {{at: string, program: boolean, words: object, title: string, thanks: string, known: boolean, content: Node[], collect: () => object|string}} given
- *   `collect` gives what is to be sent, or why there is nothing to send
+ * How soon it is to be done: only for one of us. The choice is `normal` until another is made, so it takes one button and
+ * opens at a press: the room is for the words.
  */
-function openWindow({ at, program, words, title, thanks, known, content, collect }) {
+function tags(words) {
+    const now = element('span');
+    const button = element('button', 'soon', element('span', 'said', element('span', 'what', words.tag), ' ', now));
+    button.type = 'button';
+    const choices = ['normal', 'important', 'urgent'].map((tag) => {
+        const radio = element('input');
+        Object.assign(radio, { type: 'radio', name: 'tag', value: tag, checked: tag === 'normal' });
+        radio.addEventListener('change', () => name(tag));
+        // At a press and not at `change`: the one already chosen closes the list too, and the arrows of the keyboard do not.
+        radio.addEventListener('click', (e) => { if (e.detail || e.pointerType) open(false); });
+
+        return element('label', '', radio, words[tag]);
+    });
+    const list = element('fieldset', 'tags', ...choices);
+    list.setAttribute('aria-label', words.tag);
+    const name = (tag) => {
+        now.textContent = words[tag].toLowerCase();
+        button.classList.toggle('chosen', tag !== 'normal');
+    };
+    const open = (yes) => {
+        list.hidden = !yes;
+        button.setAttribute('aria-expanded', String(yes));
+    };
+    button.addEventListener('click', () => open(list.hidden));
+    name('normal');
+    open(false);
+
+    return { button, list };
+}
+
+/** The window stands in what the keyboard of a phone leaves of the screen: Chrome does not tell the page's styles of it. */
+function keepInSight(dialog) {
+    const seenNow = globalThis.visualViewport;
+    if (!seenNow) return;
+    const fit = () => {
+        const plainly = Math.abs(seenNow.scale - 1) < 0.01; // otherwise the person has zoomed in and moves about themselves
+        dialog.style.setProperty('--room', `${Math.round(seenNow.height * seenNow.scale)}px`);
+        dialog.style.setProperty('--from', `${plainly ? Math.max(0, Math.round(seenNow.offsetTop)) : 0}px`);
+    };
+    fit();
+    for (const name of ['resize', 'scroll']) seenNow.addEventListener(name, fit);
+    dialog.addEventListener('close', () => { for (const name of ['resize', 'scroll']) seenNow.removeEventListener(name, fit); });
+}
+
+/**
+ * @param {{at: string, program: boolean, words: object, title: string, thanks: string, known: boolean, content: Node[], tools?: Node[], collect: () => object|string}} given
+ *   `collect` gives what is to be sent, or why there is nothing to send; `tools` stand in the last row, before the sending
+ */
+function openWindow({ at, program, words, way, title, thanks, known, content, tools = [], collect }) {
     const close = element('button', 'close', '×');
     close.type = 'button';
     close.setAttribute('aria-label', words.close);
@@ -189,8 +266,10 @@ function openWindow({ at, program, words, title, thanks, known, content, collect
     const outcome = element('p', 'outcome');
     outcome.setAttribute('role', 'status');
     const send = element('button', 'send', words.send);
-    const form = element('form', '', element('header', '', element('h2', '', title), close), ...content, ...(known ? [tags(words)] : []), element('div', 'end', outcome, send));
-    const dialog = element('dialog', isDark() ? 'dark' : '', form);
+    const soon = known ? tags(words) : null;
+    const form = element('form', '', element('header', '', element('h2', '', title), close), ...content, outcome, ...(soon ? [soon.list] : []), element('div', 'end', ...tools, ...(soon ? [soon.button] : []), send));
+    const phone = way.way === 'touch';
+    const dialog = element('dialog', [isDark() && 'dark', phone && 'phone'].filter(Boolean).join(' '), form);
     dialog.setAttribute('aria-label', title);
 
     const host = document.createElement('div');
@@ -235,6 +314,7 @@ function openWindow({ at, program, words, title, thanks, known, content, collect
     });
 
     document.body.append(host);
+    if (phone) keepInSight(dialog);
     dialog.showModal();
 
     return { dialog, say: (text) => { outcome.textContent = text; } };
@@ -242,21 +322,24 @@ function openWindow({ at, program, words, title, thanks, known, content, collect
 
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
 
+/** Its name stands in it while it is empty: a line above would take from the text. */
 function field(name) {
     const area = element('textarea');
     area.maxLength = 5000;
+    area.placeholder = name;
+    area.setAttribute('aria-label', name);
 
-    return [area, element('label', 'name', name, area)];
+    return area;
 }
 
 /** Another wording for the text. */
 function wording(given, correction) {
     const { words, way } = given;
-    const [area, label] = field(words.proposed);
+    const area = field(words.proposed);
     area.value = correction.was;
     openWindow({
         ...given, title: words.title, thanks: words.sent,
-        content: [element('div', '', element('p', 'name', words.was), element('p', 'was', correction.was)), label],
+        content: [element('div', '', element('p', 'name', words.was), element('p', 'was', correction.was)), element('p', 'name', words.proposed), area],
         collect: () => (area.value.trim() === correction.was ? words.same : { ...way, ...correction, proposed: area.value.trim() }),
     });
     area.focus();
@@ -285,23 +368,55 @@ async function pictureOf(file) {
     }
 }
 
+/** A picture over the whole screen; a press shows it in its own size at that spot and back. The canvas itself goes there and returns. */
+function look(canvas, words, root) {
+    const from = canvas.parentElement;
+    const stage = element('div', 'stage', canvas);
+    const close = element('button', 'close', '×');
+    close.type = 'button';
+    close.setAttribute('aria-label', words.close);
+    const view = element('dialog', 'view', stage, close);
+    view.setAttribute('aria-label', words.added);
+    const turn = (e) => {
+        const box = canvas.getBoundingClientRect();
+        const [x, y] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+        if (!stage.classList.toggle('whole')) return;
+        stage.scrollTo(x * canvas.offsetWidth - stage.clientWidth / 2, y * canvas.offsetHeight - stage.clientHeight / 2);
+    };
+    canvas.addEventListener('click', turn);
+    stage.addEventListener('click', (e) => { if (e.target === stage) view.close(); });
+    close.addEventListener('click', () => view.close());
+    view.addEventListener('close', () => {
+        canvas.removeEventListener('click', turn);
+        from.append(canvas);
+        view.remove();
+        from.focus();
+    });
+    root.append(view);
+    view.showModal();
+}
+
 /** A remark about the page: words, screenshots or both. */
 function remark(given, about) {
     const { words, way } = given;
-    const [message, label] = field(words.message);
+    const message = field(words.message);
     const chooser = element('input');
     Object.assign(chooser, { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true });
-    const target = element('label', 'add', way.way === 'touch' ? words.add_touch : words.add, chooser);
+    chooser.setAttribute('aria-label', way.way === 'touch' ? words.add_touch : words.add);
+    // On a phone the row has no room for the words: the picture alone, named to a screen reader by the field.
+    const add = element('label', 'add', '+', drawing('M4 5h16v14H4z', 'm4 16 5-5 4 4 2-2 5 5', 'M15.5 9h.01'), element('span', '', words.added), chooser);
+    const tip = element('p', 'tip', words.add);
+    tip.hidden = way.way === 'touch';
     const shown = element('div', 'pictures');
     const pictures = new Map(); // what is shown => what is sent
     let reading = Promise.resolve();
 
     const { dialog, say } = openWindow({
-        ...given, title: words.remark, thanks: words.sent, content: [target, shown, label],
+        ...given, title: words.remark, thanks: words.sent, content: [message, shown, tip], tools: [add],
         collect: () => (pictures.size || message.value.trim() ? { ...way, ...about, message: message.value.trim(), pictures: [...pictures.values()] } : words.empty),
     });
 
-    async function add(file) {
+    async function take(file) {
         if (pictures.size >= MOST_PICTURES) return say(words.most);
         let picture;
         try {
@@ -309,32 +424,35 @@ function remark(given, about) {
         } catch {
             return say(words.unreadable);
         }
-        picture.canvas.setAttribute('role', 'img');
-        picture.canvas.setAttribute('aria-label', words.added);
+        const open = element('button', 'open', picture.canvas);
+        open.type = 'button';
+        open.setAttribute('aria-label', words.added);
+        open.addEventListener('click', (e) => { if (open.contains(picture.canvas)) look(picture.canvas, words, e.currentTarget.getRootNode()); });
         const away = element('button', 'away', '×');
         away.type = 'button';
         away.setAttribute('aria-label', words.remove);
-        const card = element('div', 'picture', picture.canvas, away);
-        away.addEventListener('click', () => { pictures.delete(card); card.remove(); message.focus(); });
+        const card = element('div', 'picture', open, away);
+        away.addEventListener('click', () => { pictures.delete(card); card.remove(); tip.hidden = way.way === 'touch' || pictures.size > 0; message.focus(); });
         pictures.set(card, picture.data);
         shown.append(card);
+        tip.hidden = true;
         say('');
     }
-    const take = (files) => { for (const file of files) reading = reading.then(() => add(file)); };
+    const takeAll = (files) => { for (const file of files) reading = reading.then(() => take(file)); };
 
-    chooser.addEventListener('change', () => { take([...chooser.files]); chooser.value = ''; });
-    const over = (e) => { e.preventDefault(); target.classList.add('over'); };
-    const left = () => target.classList.remove('over');
+    chooser.addEventListener('change', () => { takeAll([...chooser.files]); chooser.value = ''; });
+    const over = (e) => { e.preventDefault(); message.classList.add('over'); };
+    const left = () => message.classList.remove('over');
     // On the whole window: dropped beside ours, the browser would open the file instead of the page.
     const listeners = {
         paste: (e) => {
             const files = [...(e.clipboardData?.files ?? [])];
             if (!files.length) return; // words go into the field by themselves
             e.preventDefault();
-            take(files);
+            takeAll(files);
         },
         dragover: over, dragleave: left,
-        drop: (e) => { e.preventDefault(); left(); take([...(e.dataTransfer?.files ?? [])]); },
+        drop: (e) => { e.preventDefault(); left(); takeAll([...(e.dataTransfer?.files ?? [])]); },
     };
     for (const [name, listener] of Object.entries(listeners)) window.addEventListener(name, listener, true);
     dialog.addEventListener('close', () => { for (const [name, listener] of Object.entries(listeners)) window.removeEventListener(name, listener, true); });

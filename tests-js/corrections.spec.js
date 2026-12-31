@@ -122,6 +122,20 @@ it('asks about any other combination without saying which is the one, and lets o
     expect(sent(1)).toMatchObject({ way: 'code', combination: 'ctrl+shift+Enter', message: 'It is cut', tag: 'urgent', pictures: [] });
 });
 
+it('keeps how soon behind one button that says what is chosen', async () => {
+    fetch.mockImplementation(async () => answer({ text: 'known', pictures: 'known', words }));
+    press();
+    await settle();
+    const [button, list] = [opened().querySelector('.soon'), opened().querySelector('fieldset')];
+    const urgent = list.querySelector('[value=urgent]');
+
+    expect([list.hidden, button.textContent]).toEqual([true, 'How soon normal']);
+    button.click();
+    expect([list.hidden, button.getAttribute('aria-expanded')]).toEqual([false, 'true']);
+    urgent.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect([list.hidden, button.textContent, new FormData(opened().querySelector('form')).get('tag')]).toEqual([true, 'How soon urgent', 'urgent']);
+});
+
 it('leaves the fields of the page and the usual combinations alone', () => {
     press({}, document.querySelector('textarea'));
     press({ key: 'c', code: 'KeyC' });

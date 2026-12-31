@@ -51,6 +51,10 @@ and, where the page may say so (a footer), the hint:
 The hint is a `<p class="larafoundry-corrections-hint">` in the words for a computer or for a phone. It appears only where
 everybody may correct a text.
 
+The room of the window belongs to the words (v0.62.0). On a phone it takes all that the keyboard leaves of the screen and
+the field takes all that is left of the window; Chrome does not tell the styles of a page about its keyboard, so the window
+measures it by `visualViewport`. A screenshot added to it opens over the whole screen at a press.
+
 There is nothing to build: the script is served by the core at an address that changes with it, so it is the same on the
 pages with a bundle and without one. It stands in a shadow root and brings its own look, light or dark after the page.
 
@@ -90,7 +94,8 @@ For a guest and for a signed-in person apart, and for a text and for pictures ap
 An operator signed in as somebody else (`ActingAsSomeoneElse`, see [admin-users.md](admin-users.md)) may do everything.
 What they send is marked as an operator's, with the account they were in, and never as that person's own.
 
-One of us - by the secret or as an operator - is also asked how soon it is to be done: normal, important, urgent.
+One of us - by the secret or as an operator - is also asked how soon it is to be done: normal, important, urgent. It is
+normal until another is chosen, so it takes one button of the window (v0.62.0).
 
 ## What is sent, and what never is
 
