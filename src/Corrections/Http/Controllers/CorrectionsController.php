@@ -171,7 +171,8 @@ class CorrectionsController
 
     /**
      * Which page it was, and what of ours draws it. In the program an address may name a customer or an order, and what
-     * was searched for: of a visitor it goes without the ids and the values. One of us sends it whole, to open the same.
+     * was searched for: of a visitor it goes without the ids, the keys of private links
+     * and the values. One of us sends it whole, to open the same.
      */
     private function page(Request $request, array $body, bool $known): array
     {
@@ -185,7 +186,7 @@ class CorrectionsController
         }
 
         if (($body['program'] ?? false) && ! $known) {
-            $path = (string) preg_replace('/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|\d+/i', '…', $path);
+            $path = (string) preg_replace('~[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|(?<=/)[0-9a-z]{20,}(?=/|$)|\d+~i', '…', $path);
             parse_str(ltrim((string) strtok($query, '#'), '?'), $asked);
             $query = $asked === [] || ! str_starts_with($query, '?') ? '' : '?'.implode('&', array_map(fn ($name): string => $name.'=…', array_keys($asked)));
         }
@@ -205,6 +206,7 @@ class CorrectionsController
     {
         $known = preg_match('/^[a-z]{2}(?:[-_][A-Za-z]{2,4})?$/', $lang) === 1 && Lang::hasForLocale('larafoundry::corrections.title', $lang);
 
-        return (array) trans('larafoundry::corrections', [], $known ? $lang : null);
+        // A translation of a host may be older than a word: that one is said in English, not "undefined".
+        return array_replace((array) trans('larafoundry::corrections', [], 'en'), (array) trans('larafoundry::corrections', [], $known ? $lang : null));
     }
 }

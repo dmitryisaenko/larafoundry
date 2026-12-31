@@ -53,7 +53,13 @@ everybody may correct a text.
 
 The room of the window belongs to the words (v0.62.0). On a phone it takes all that the keyboard leaves of the screen and
 the field takes all that is left of the window; Chrome does not tell the styles of a page about its keyboard, so the window
-measures it by `visualViewport`. A screenshot added to it opens over the whole screen at a press.
+measures it by `visualViewport`.
+
+A screenshot opens over the whole screen at a press (v0.63.0). There it is made larger by two fingers, **marked**, **cropped**
+and **numbered**: a press on a place puts the next number there, closes the screenshot at once and begins a line with the same
+number in the text, "2. ", where the person goes on writing. The count is one for all the screenshots of a correction and for
+what is numbered by hand, so a number means one place. The last thing is taken back by a button or Ctrl+Z, a cropping too.
+All of it is drawn on the picture before it is sent: neither the server nor the console knows of it.
 
 There is nothing to build: the script is served by the core at an address that changes with it, so it is the same on the
 pages with a bundle and without one. It stands in a shadow root and brings its own look, light or dark after the page.
@@ -78,7 +84,8 @@ visitor, so a host without a schedule works too, only later.
 | `most`, `most_pictured` | how many may wait at once: all of them, and those with screenshots of one person |
 
 The words of the windows are `lang/{en,uk}/corrections.php`. Another language is
-`lang/vendor/larafoundry/{locale}/corrections.php`; a language without the file gets English.
+`lang/vendor/larafoundry/{locale}/corrections.php`; a language without the file gets English, and so does a single word the
+file does not have.
 
 ## Who may send
 
@@ -107,7 +114,8 @@ On an open page also the text, 200 characters around it and the heading above.
 
 In the program (`'program'`) the page is full of people's data, so nothing is taken from around the text: its place is told
 by the phrase of the program it is a part of, and a heading is named only when it is one of those phrases. Of a visitor the
-address goes without the ids and without the values after `?`; one of us sends it whole. Articles of the help (`.help-text`) are taken as on an open page. Under three fingers only a phrase of the program is taken for a text.
+address goes without the ids, without the keys of private links (20 letters and digits or more) and without the values after
+`?`; one of us sends it whole. Articles of the help (`.help-text`) are taken as on an open page. Under three fingers only a phrase of the program is taken for a text.
 
 What a person selects or photographs themselves is sent as it is.
 

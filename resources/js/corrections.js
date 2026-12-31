@@ -1,6 +1,7 @@
 /**
  * Corrections from the pages (v0.61.0): another wording for a selected text or, with nothing selected, screenshots with
  * a few words. On a computer Ctrl+Enter (Cmd+Enter on a Mac), on a phone three fingers held on the text or beside it.
+ * A screenshot opens over the whole screen, where it is marked, cropped and numbered (v0.63.0).
  *
  * It is loaded by a tag of its own (@larafoundryCorrections, Corrections/Support/CorrectionsOnPage.php) and not from the
  * bundle, so that it is the same on the pages with a bundle and without one. Hence no imports, no build, and a window that
@@ -24,6 +25,9 @@ const POINTS = 12_000_000;
 const HOLD = 600;
 const DRIFT = 24;
 const BLOCKS = 'p, li, h1, h2, h3, h4, dt, dd, td, th, figcaption, blockquote, summary, label, a, button';
+// Seen on a light screenshot and on a dark one, and the letters under the marker stay legible.
+const MARKER = { colour: '#ffc800', strength: 0.45, width: 20 };
+const NUMBER = { colour: '#d3203f', radius: 15 };
 const FIELDS = 'input, textarea, select, [contenteditable]';
 
 const plain = (text) => text.replace(/\s+/g, ' ');
@@ -172,17 +176,33 @@ input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .pictures:empty { display: none; }
 .picture { position: relative; flex: none; }
 .picture canvas { display: block; min-width: 2.5rem; max-width: 8rem; height: 4rem; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 8px; }
-.open { display: block; min-height: 0; padding: 0; background: none; cursor: zoom-in; }
+.open { position: relative; display: block; min-height: 0; padding: 0; background: none; cursor: zoom-in; }
 .away { position: absolute; top: -8px; right: -10px; width: 28px; min-height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--ground); font-size: 17px; line-height: 1; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 15px; }
 .tags label { display: flex; align-items: center; min-height: 44px; padding: 0 11px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); cursor: pointer; }
 .tags label:has(:checked) { border-color: var(--main); background: var(--main); color: var(--on-main); font-weight: 600; }
-.view { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; background: rgb(0 0 0 / .9); overflow: hidden; }
-.stage { display: flex; width: 100%; height: 100%; padding: 8px; overflow: auto; }
-.stage canvas { max-width: 100%; max-height: 100%; margin: auto; cursor: zoom-in; }
-.stage.whole { padding: 0; }
-.stage.whole canvas { max-width: none; max-height: none; cursor: zoom-out; }
-.view .close { position: absolute; top: 10px; right: 10px; margin: 0; border-radius: 50%; background: rgb(0 0 0 / .65); color: #fff; }
+.open::after { content: '✎'; position: absolute; right: 3px; bottom: 3px; width: 22px; height: 22px; border-radius: 6px; background: rgb(0 0 0 / .65); color: #fff; font-size: 14px; line-height: 22px; text-align: center; pointer-events: none; }
+.view { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; background: rgb(0 0 0 / .9); color: #fff; overflow: hidden; }
+.view[open] { display: flex; flex-direction: column; }
+.stage { position: relative; display: flex; flex: 1; min-height: 0; overflow: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.stage, .stage * { touch-action: pan-x pan-y; }
+.stage.drawing, .stage.drawing * { touch-action: none; cursor: crosshair; }
+.paper { position: relative; flex: none; margin: auto; overflow: hidden; }
+.paper canvas { display: block; cursor: zoom-in; }
+.trace { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: ${MARKER.colour}; opacity: ${MARKER.strength}; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.frame { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgb(0 0 0 / .6); pointer-events: none; }
+.how { position: absolute; right: 0; bottom: 76px; left: 0; width: fit-content; max-width: calc(100vw - 24px); margin: 0 auto; padding: 6px 14px; border-radius: 10px; background: rgb(0 0 0 / .75); font-size: 15px; text-align: center; pointer-events: none; }
+.how:empty { display: none; }
+.bar { display: flex; flex: none; justify-content: center; gap: 4px; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); background: #10141f; }
+.bar button { display: grid; flex: 1 1 0; place-items: center; min-width: 0; max-width: 7.5rem; min-height: 54px; padding: 4px 0; background: none; font-size: 12px; line-height: 1.2; }
+.bar button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bar .next { width: 24px; height: 24px; border-radius: 50%; background: ${NUMBER.colour}; font-size: 14px; font-weight: 700; line-height: 24px; text-align: center; }
+.bar button:disabled { opacity: .35; cursor: default; }
+.bar [aria-pressed=true] { background: #fff; color: #10141f; }
+.bar .next { color: #fff; }
+.bar .done { background: #2f55c8; }
+.bar button:focus-visible { outline-color: #fff; outline-offset: -2px; }
 `;
 
 function element(name, className, ...children) {
@@ -348,52 +368,287 @@ function wording(given, correction) {
     else area.setSelectionRange(area.value.length, area.value.length);
 }
 
-/** The picture as it is sent: small enough for the server, large enough to read the letters on it. Throws when it is none. */
-async function pictureOf(file) {
-    const image = await createImageBitmap(file);
-    let scale = Math.min(1, Math.sqrt(POINTS / (image.width * image.height)));
-    for (;;) {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.floor(image.width * scale));
-        canvas.height = Math.max(1, Math.floor(image.height * scale));
-        const paint = canvas.getContext('2d');
-        paint.fillStyle = '#fff'; // a transparent picture would turn black in JPEG
-        paint.fillRect(0, 0, canvas.width, canvas.height);
-        paint.drawImage(image, 0, 0, canvas.width, canvas.height);
+/** Drawn anew on a canvas of its own, that many times larger or smaller. */
+function drawnAnew(image, scale) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.floor(image.width * scale));
+    canvas.height = Math.max(1, Math.floor(image.height * scale));
+    const paint = canvas.getContext('2d');
+    paint.fillStyle = '#fff'; // a transparent picture would turn black in JPEG
+    paint.fillRect(0, 0, canvas.width, canvas.height);
+    paint.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    return canvas;
+}
+
+/** The picture as it is sent: small enough for the server, large enough to read the letters on it. */
+function lettersOf(canvas) {
+    for (let scale = 1; ; scale *= 0.75) {
+        const drawn = scale === 1 ? canvas : drawnAnew(canvas, scale);
         for (const [kind, quality] of [['webp', 0.92], ['jpeg', 0.85], ['jpeg', 0.7]]) { // Safari draws no webp and gives a PNG
-            const data = canvas.toDataURL(`image/${kind}`, quality);
-            if (data.length <= LONGEST_PICTURE) return { canvas, data };
+            const data = drawn.toDataURL(`image/${kind}`, quality);
+            if (data.length <= LONGEST_PICTURE) return data;
         }
-        scale *= 0.75;
     }
 }
 
-/** A picture over the whole screen; a press shows it in its own size at that spot and back. The canvas itself goes there and returns. */
-function look(canvas, words, root) {
-    const from = canvas.parentElement;
-    const stage = element('div', 'stage', canvas);
-    const close = element('button', 'close', '×');
-    close.type = 'button';
-    close.setAttribute('aria-label', words.close);
-    const view = element('dialog', 'view', stage, close);
-    view.setAttribute('aria-label', words.added);
-    const turn = (e) => {
-        const box = canvas.getBoundingClientRect();
-        const [x, y] = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
-        if (!stage.classList.toggle('whole')) return;
-        stage.scrollTo(x * canvas.offsetWidth - stage.clientWidth / 2, y * canvas.offsetHeight - stage.clientHeight / 2);
+/**
+ * A screenshot and what is done to it: `{line, width}` of the marker, `{number, at, radius}`, `{crop}`. All in the points of
+ * the screenshot as it came, so each may be taken back, whatever was done after. Throws when the file is no picture.
+ */
+async function pictureOf(file) {
+    const image = await createImageBitmap(file);
+    const canvas = drawnAnew(image, Math.min(1, Math.sqrt(POINTS / (image.width * image.height))));
+    const marks = [];
+    let clean = null; // as it came; made at the first mark, a picture nobody draws on needs no second canvas
+    let data = null;
+    const kept = () => marks.filter((mark) => mark.crop).at(-1)?.crop ?? { x: 0, y: 0, width: (clean ?? canvas).width, height: (clean ?? canvas).height };
+
+    function draw() {
+        const { x, y, width, height } = kept();
+        Object.assign(canvas, { width, height });
+        const paint = canvas.getContext('2d');
+        paint.translate(-x, -y);
+        paint.drawImage(clean, 0, 0);
+        for (const mark of marks) {
+            if (mark.line) drawLine(paint, mark);
+            if (mark.number) drawNumber(paint, mark);
+        }
+        data = null;
+    }
+
+    return {
+        canvas, marks, kept,
+        add(mark) {
+            clean ??= drawnAnew(canvas, 1);
+            marks.push(mark);
+            draw();
+        },
+        undo() {
+            const last = marks.pop();
+            if (last) draw();
+
+            return last;
+        },
+        data: () => (data ??= lettersOf(canvas)),
     };
-    canvas.addEventListener('click', turn);
-    stage.addEventListener('click', (e) => { if (e.target === stage) view.close(); });
-    close.addEventListener('click', () => view.close());
+}
+
+/** One path at once: drawn piece by piece the marker would be darker where the pieces meet. */
+function drawLine(paint, { line, width }) {
+    paint.save();
+    Object.assign(paint, { globalAlpha: MARKER.strength, strokeStyle: MARKER.colour, lineWidth: width, lineCap: 'round', lineJoin: 'round' });
+    paint.beginPath();
+    line.forEach(([x, y], n) => (n ? paint.lineTo(x, y) : paint.moveTo(x, y)));
+    if (line.length === 1) paint.lineTo(...line[0]); // a dot
+    paint.stroke();
+    paint.restore();
+}
+
+function drawNumber(paint, { number, at: [x, y], radius }) {
+    paint.save();
+    paint.beginPath();
+    paint.arc(x, y, radius, 0, Math.PI * 2);
+    Object.assign(paint, { fillStyle: NUMBER.colour, strokeStyle: '#fff', lineWidth: radius / 7, font: `700 ${radius * (number > 9 ? 1.05 : 1.3)}px system-ui, sans-serif`, textAlign: 'center', textBaseline: 'middle' });
+    paint.fill();
+    paint.stroke();
+    paint.fillStyle = '#fff';
+    paint.fillText(String(number), x, y + radius * 0.08);
+    paint.restore();
+}
+
+const within = (n, least, most) => Math.min(Math.max(n, least), most);
+
+/**
+ * A picture over the whole screen. With no tool chosen a press shows it in its own size at that spot and back; two fingers
+ * make it larger with a tool too. The canvas itself goes there and returns.
+ *
+ * A number closes the picture at once: its line in the text is waiting. The tool stays chosen for the next one.
+ *
+ * @param {{words: object, root: ShadowRoot, tools: {chosen: string|null}, next: () => number, numbered: (n: number) => void, forgotten: (n: number) => void}} given
+ */
+function look(picture, { words, root, tools, next, numbered, forgotten }) {
+    const { canvas } = picture;
+    const from = canvas.parentElement;
+    const trace = drawing('');
+    trace.removeAttribute('viewBox'); // it is drawn in the points of the screen
+    trace.setAttribute('class', 'trace');
+    const frame = element('div', 'frame');
+    const paper = element('div', 'paper', canvas, trace, frame);
+    const stage = element('div', 'stage', paper);
+    const how = element('p', 'how');
+    how.setAttribute('role', 'status');
+    const count = element('span', 'next');
+
+    const button = (name, icon, press) => {
+        const made = element('button', name, icon, element('span', '', words[name]));
+        made.type = 'button';
+        made.addEventListener('click', press);
+
+        return made;
+    };
+    const tool = (name, icon) => button(name, icon, () => choose(tools.chosen === name ? null : name));
+    const buttons = {
+        marker: tool('marker', drawing('m9 14 7.5-9.5 4 3L13 17z', 'm9 14-1.5 4 1.5 1 4-2', 'M3 21h9')),
+        crop: tool('crop', drawing('M7 2v15h15', 'M2 7h15v15')),
+        number: tool('number', count),
+    };
+    const undo = button('undo', drawing('m8 5-4 4 4 4', 'M4 9h10a5 5 0 0 1 0 10h-3'), takeBack);
+    const bar = element('div', 'bar', ...Object.values(buttons), undo, button('done', drawing('m5 12.5 4.5 4.5L19 7.5'), () => view.close()));
+    const view = element('dialog', 'view', stage, how, bar);
+    view.setAttribute('aria-label', words.added);
+
+    function choose(name) {
+        tools.chosen = name;
+        for (const [its, one] of Object.entries(buttons)) one.setAttribute('aria-pressed', String(its === name));
+        stage.classList.toggle('drawing', name !== null);
+        how.textContent = name ? words[`${name}_how`] : '';
+        count.textContent = next();
+        undo.disabled = !picture.marks.length;
+    }
+
+    // How many points of the screen one point of the picture takes.
+    let scale = 1;
+    const whole = () => Math.min(1, stage.clientWidth / canvas.width, stage.clientHeight / canvas.height) || 1;
+    /** That large, with the spot of the picture (0 to 1) at the place of the stage. */
+    function show(wanted, [x, y] = [0.5, 0.5], [left, top] = [stage.clientWidth / 2, stage.clientHeight / 2]) {
+        scale = within(wanted, whole(), Math.max(2, whole() * 4));
+        canvas.style.width = `${canvas.width * scale}px`;
+        canvas.style.height = `${canvas.height * scale}px`;
+        stage.scrollLeft = paper.offsetLeft + x * paper.offsetWidth - left;
+        stage.scrollTop = paper.offsetTop + y * paper.offsetHeight - top;
+    }
+    /** Where on the paper that is, 0 to 1. */
+    const spot = (x, y) => {
+        const box = paper.getBoundingClientRect();
+
+        return [within((x - box.left) / box.width, 0, 1), within((y - box.top) / box.height, 0, 1)];
+    };
+    const onStage = (x, y) => {
+        const box = stage.getBoundingClientRect();
+
+        return [x - box.left, y - box.top];
+    };
+    const pointOf = ([x, y]) => {
+        const kept = picture.kept();
+
+        return [kept.x + x * kept.width, kept.y + y * kept.height];
+    };
+
+    // What is being drawn: the finger and its spots. The picture itself is touched when the finger is lifted.
+    let drawn = null;
+    let justDrawn = false; // a mouse adds a click to what it has drawn, and that one is not a press
+    function preview() {
+        const spots = drawn?.spots ?? [];
+        const [w, h] = [canvas.width * scale, canvas.height * scale];
+        const line = tools.chosen === 'marker' ? spots.map(([x, y]) => `${x * w} ${y * h}`) : [];
+        trace.firstChild.setAttribute('d', line.length ? `M${line.join('L')}L${line.at(-1)}` : '');
+        trace.setAttribute('stroke-width', MARKER.width);
+        frame.hidden = tools.chosen !== 'crop' || spots.length < 2;
+        if (frame.hidden) return;
+        const { x, y, width, height } = around(spots);
+        Object.assign(frame.style, { left: `${x * w}px`, top: `${y * h}px`, width: `${width * w}px`, height: `${height * h}px` });
+    }
+    /** Between where the finger was put down and where it is. */
+    const around = (spots) => {
+        const [[a, b], [c, d]] = [spots[0], spots.at(-1)];
+
+        return { x: Math.min(a, c), y: Math.min(b, d), width: Math.abs(a - c), height: Math.abs(b - d) };
+    };
+    const drop = () => { drawn = null; preview(); };
+
+    stage.addEventListener('pointerdown', (e) => {
+        justDrawn = false;
+        if (drawn) return drop(); // a second finger: the picture is being moved
+        const [x, y] = onStage(e.clientX, e.clientY);
+        if (!['marker', 'crop'].includes(tools.chosen) || e.button || !e.isPrimary || x > stage.clientWidth || y > stage.clientHeight) return;
+        stage.setPointerCapture?.(e.pointerId);
+        drawn = { finger: e.pointerId, spots: [spot(e.clientX, e.clientY)] };
+        how.textContent = '';
+        preview();
+    });
+    stage.addEventListener('pointermove', (e) => {
+        if (e.pointerId !== drawn?.finger) return;
+        drawn.spots.push(spot(e.clientX, e.clientY));
+        preview();
+    });
+    stage.addEventListener('pointerup', (e) => {
+        if (e.pointerId !== drawn?.finger) return;
+        const { spots } = drawn;
+        drop();
+        justDrawn = true;
+        if (tools.chosen === 'marker') {
+            picture.add({ line: spots.map(pointOf), width: MARKER.width / scale });
+            undo.disabled = false;
+
+            return;
+        }
+        const { x, y, width, height } = around(spots);
+        if (Math.min(width * canvas.width, height * canvas.height) * scale < 16) return choose('crop'); // a press, not a frame
+        const [left, top] = pointOf([x, y]).map(Math.floor);
+        picture.add({ crop: { x: left, y: top, width: Math.max(1, Math.round(width * canvas.width)), height: Math.max(1, Math.round(height * canvas.height)) } });
+        choose(null);
+        show(0);
+    });
+    stage.addEventListener('pointercancel', drop);
+    stage.addEventListener('click', (e) => {
+        if (justDrawn) return;
+        const onIt = paper.contains(e.target);
+        if (tools.chosen === null) {
+            if (!onIt) view.close();
+            else if (scale > whole() * 1.01) show(0);
+            else show(1, spot(e.clientX, e.clientY));
+        } else if (tools.chosen === 'number' && onIt) {
+            const n = next();
+            picture.add({ number: n, at: pointOf(spot(e.clientX, e.clientY)), radius: NUMBER.radius / whole() });
+            view.close();
+            numbered(n); // at once and not at `close`: a phone shows its keyboard only in answer to a press
+        }
+    });
+
+    let pinch = null;
+    const between = ([a, b]) => ({ gap: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+    stage.addEventListener('touchstart', (e) => {
+        pinch = null;
+        if (e.touches.length !== 2) return;
+        const { gap, x, y } = between([...e.touches]);
+        pinch = { gap, scale, on: spot(x, y) };
+    }, { passive: true });
+    stage.addEventListener('touchmove', (e) => {
+        // Not only the pinch: Chrome took the end of a line for a fling and swallowed the press on a button after it.
+        if (e.cancelable && (pinch || tools.chosen)) e.preventDefault();
+        if (!pinch || e.touches.length !== 2) return;
+        const { gap, x, y } = between([...e.touches]);
+        show(pinch.scale * (gap / pinch.gap), pinch.on, onStage(x, y));
+    }, { passive: false });
+    stage.addEventListener('touchend', () => { pinch = null; });
+
+    function takeBack() {
+        const last = picture.undo();
+        if (last?.number) forgotten(last.number);
+        if (last?.crop) show(0);
+        choose(tools.chosen);
+    }
+    view.addEventListener('keydown', (e) => {
+        if (e.code !== 'KeyZ' || !(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        takeBack();
+    });
+    const turned = () => show(scale);
+    addEventListener('resize', turned);
     view.addEventListener('close', () => {
-        canvas.removeEventListener('click', turn);
+        removeEventListener('resize', turned);
+        if (tools.chosen !== 'number') tools.chosen = null;
+        Object.assign(canvas.style, { width: '', height: '' });
         from.append(canvas);
         view.remove();
-        from.focus();
+        if (root.activeElement === null || root.activeElement === from) from.focus();
     });
     root.append(view);
     view.showModal();
+    choose(tools.chosen);
+    preview();
+    show(0);
 }
 
 /** A remark about the page: words, screenshots or both. */
@@ -405,16 +660,33 @@ function remark(given, about) {
     chooser.setAttribute('aria-label', way.way === 'touch' ? words.add_touch : words.add);
     // On a phone the row has no room for the words: the picture alone, named to a screen reader by the field.
     const add = element('label', 'add', '+', drawing('M4 5h16v14H4z', 'm4 16 5-5 4 4 2-2 5 5', 'M15.5 9h.01'), element('span', '', words.added), chooser);
-    const tip = element('p', 'tip', words.add);
+    // On a phone the room is for the words; the pencil on the picture says the same.
+    const tip = element('p', 'tip');
     tip.hidden = way.way === 'touch';
+    const told = () => { tip.textContent = pictures.size ? words.edit : words.add; };
     const shown = element('div', 'pictures');
-    const pictures = new Map(); // what is shown => what is sent
+    const pictures = new Map(); // what is shown => the picture
+    const tools = { chosen: null };
     let reading = Promise.resolve();
+
+    // One count for all the pictures of a remark, and for what is numbered by hand: "2." in the words must be one place.
+    const next = () => 1 + Math.max(0, ...[...pictures.values()].flatMap(({ marks }) => marks.map((mark) => mark.number ?? 0)), ...[...message.value.matchAll(/^[ \t]*(\d{1,2})\. /gm)].map(([, n]) => Number(n)));
+    const numbered = (n) => {
+        const before = message.value.trimEnd();
+        message.value = `${before}${before && '\n'}${n}. `;
+        message.focus();
+        message.setSelectionRange(message.value.length, message.value.length);
+        message.scrollTop = message.scrollHeight;
+    };
+    /** Its line goes with it, unless something is written there. */
+    const forgotten = (n) => { message.value = message.value.replace(new RegExp(`(^|\\n)${n}\\. *(?=\\n|$)`), ''); };
 
     const { dialog, say } = openWindow({
         ...given, title: words.remark, thanks: words.sent, content: [message, shown, tip], tools: [add],
-        collect: () => (pictures.size || message.value.trim() ? { ...way, ...about, message: message.value.trim(), pictures: [...pictures.values()] } : words.empty),
+        collect: () => (pictures.size || message.value.trim() ? { ...way, ...about, message: message.value.trim(), pictures: [...pictures.values()].map((picture) => picture.data()) } : words.empty),
     });
+
+    told();
 
     async function take(file) {
         if (pictures.size >= MOST_PICTURES) return say(words.most);
@@ -426,16 +698,16 @@ function remark(given, about) {
         }
         const open = element('button', 'open', picture.canvas);
         open.type = 'button';
-        open.setAttribute('aria-label', words.added);
-        open.addEventListener('click', (e) => { if (open.contains(picture.canvas)) look(picture.canvas, words, e.currentTarget.getRootNode()); });
+        open.setAttribute('aria-label', words.edit);
+        open.addEventListener('click', () => { if (open.contains(picture.canvas)) look(picture, { words, root: open.getRootNode(), tools, next, numbered, forgotten }); });
         const away = element('button', 'away', '×');
         away.type = 'button';
         away.setAttribute('aria-label', words.remove);
         const card = element('div', 'picture', open, away);
-        away.addEventListener('click', () => { pictures.delete(card); card.remove(); tip.hidden = way.way === 'touch' || pictures.size > 0; message.focus(); });
-        pictures.set(card, picture.data);
+        away.addEventListener('click', () => { pictures.delete(card); card.remove(); told(); message.focus(); });
+        pictures.set(card, picture);
         shown.append(card);
-        tip.hidden = true;
+        told();
         say('');
     }
     const takeAll = (files) => { for (const file of files) reading = reading.then(() => take(file)); };

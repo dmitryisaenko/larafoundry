@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { combinationOf, selected, setUpCorrections, touched } from '../resources/js/corrections.js';
 
-const words = { title: 'Suggest', was: 'Now', proposed: 'Replace with', send: 'Send', close: 'Close', sent: 'Thanks', same: 'Same', failed: 'Failed', many: 'Many', remark: 'What is wrong', message: 'Describe', add: 'Add', add_touch: 'Choose', empty: 'Empty', most: 'Most', unreadable: 'Bad', tag: 'How soon', normal: 'Normal', important: 'Important', urgent: 'Urgent' };
+const words = { title: 'Suggest', was: 'Now', proposed: 'Replace with', send: 'Send', close: 'Close', sent: 'Thanks', same: 'Same', failed: 'Failed', many: 'Many', remark: 'What is wrong', message: 'Describe', add: 'Add', add_touch: 'Choose', empty: 'Empty', most: 'Most', unreadable: 'Bad', added: 'Screenshot', edit: 'Edit', marker: 'Marker', marker_how: 'Draw', crop: 'Crop', crop_how: 'Frame', number: 'Number', number_how: 'Press', undo: 'Undo', done: 'Done', tag: 'How soon', normal: 'Normal', important: 'Important', urgent: 'Urgent' };
 const answer = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const settle = () => vi.waitFor(() => expect(fetch).toHaveBeenCalled()).then(() => new Promise((done) => { setTimeout(done, 5); }));
 const opened = () => document.querySelector('[data-corrections-window]')?.shadowRoot.querySelector('dialog') ?? null;
@@ -174,5 +174,123 @@ describe('three fingers', () => {
         vi.advanceTimersByTime(700);
 
         expect(fetch).not.toHaveBeenCalled();
+    });
+});
+
+describe('a screenshot', () => {
+    const inWindow = (css) => document.querySelector('[data-corrections-window]').shadowRoot.querySelector(css);
+    const area = () => inWindow('textarea');
+    const canvas = () => inWindow('canvas');
+    const at = (type, x, y, more = {}) => inWindow('.stage canvas').dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }), { pointerId: 1, isPrimary: true, ...more }));
+    const drag = (...spots) => {
+        at('pointerdown', ...spots[0]);
+        spots.slice(1).forEach((spot) => at('pointermove', ...spot));
+        at('pointerup', ...spots.at(-1));
+        inWindow('.stage').dispatchEvent(new MouseEvent('click', { bubbles: true })); // a mouse adds it, and to the stage that held it
+    };
+    const number = (x, y) => {
+        inWindow('.open').click();
+        if (inWindow('.number').getAttribute('aria-pressed') !== 'true') inWindow('.number').click();
+        at('click', x, y);
+    };
+    let written;
+
+    // jsdom has no canvas and no layout: a paper of 200 by 100 on a stage as large, and a note of whatever is drawn.
+    beforeEach(async () => {
+        written = [];
+        const paint = new Proxy({}, { get: (_, name) => (...given) => { if (['drawImage', 'fillText', 'stroke'].includes(name)) written.push([name, given[0]]); }, set: () => true });
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => paint);
+        vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function () { return `data:image/webp;base64,${this.width}x${this.height}`; });
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 200, height: 100 });
+        vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(200);
+        vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
+        globalThis.createImageBitmap = async () => ({ width: 400, height: 200 });
+        fetch.mockImplementation(async (url) => (url.endsWith('/ask') ? answer({ text: 'known', pictures: 'known', words }) : answer({}, 201)));
+        press();
+        await settle();
+        await paste();
+    });
+    afterEach(() => {
+        inWindow('.view')?.close();
+        vi.restoreAllMocks();
+    });
+
+    const paste = async () => {
+        const before = inWindow('.pictures').children.length;
+        window.dispatchEvent(Object.assign(new Event('paste', { cancelable: true }), { clipboardData: { files: [{}] } }));
+        await vi.waitFor(() => expect(inWindow('.pictures').children.length).toBe(before + 1));
+    };
+
+    it('takes a number, closes at once and waits in the text beside the same number', () => {
+        area().value = 'It is crooked';
+        number(50, 50);
+
+        expect(inWindow('.view')).toBeNull();
+        expect(written.filter(([name]) => name === 'fillText')).toEqual([['fillText', '1']]);
+        expect(area().value).toBe('It is crooked\n1. ');
+        expect(document.querySelector('[data-corrections-window]').shadowRoot.activeElement).toBe(area());
+        expect(area().selectionStart).toBe(area().value.length);
+    });
+
+    it('counts on over all the screenshots and what is numbered by hand', async () => {
+        number(50, 50);
+        area().value += 'the button\n3. and this';
+        await paste();
+        number(150, 50);
+        expect(area().value).toBe('1. the button\n3. and this\n4. ');
+
+        area().value += 'the line';
+        inWindow('.open').click();
+        expect(inWindow('.number .next').textContent).toBe('5');
+        expect(inWindow('.number').getAttribute('aria-pressed')).toBe('true'); // it stays chosen for the next one
+    });
+
+    it('takes the last thing back, and the line of a number with it while nothing is written there', () => {
+        number(50, 50);
+        inWindow('.open').click();
+        inWindow('.undo').click();
+        expect(area().value).toBe('');
+        expect(inWindow('.undo').disabled).toBe(true);
+
+        at('click', 60, 60);
+        area().value += 'the button';
+        inWindow('.open').click();
+        inWindow('.undo').click();
+        expect(area().value).toBe('1. the button');
+        expect(inWindow('.number .next').textContent).toBe('2');
+    });
+
+    it('is cropped to the frame, marked, and goes as it is then seen', async () => {
+        inWindow('.open').click();
+        inWindow('.crop').click();
+        drag([10, 10], [12, 12]); // a press and not a frame
+        expect([inWindow('.stage canvas').width, inWindow('.undo').disabled]).toEqual([400, true]);
+        drag([150, 75], [50, 25]);
+        expect([inWindow('.stage canvas').width, inWindow('.stage canvas').height]).toEqual([200, 100]);
+        expect(inWindow('.crop').getAttribute('aria-pressed')).toBe('false');
+
+        inWindow('.marker').click();
+        written = [];
+        drag([10, 10], [60, 10], [90, 12]);
+        expect(written.map(([name]) => name)).toEqual(['drawImage', 'stroke']);
+        inWindow('.done').click();
+        await vi.waitFor(() => expect(inWindow('.view')).toBeNull());
+
+        inWindow('.send').click();
+        await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+        expect(sent(1).pictures).toEqual(['data:image/webp;base64,200x100']);
+        expect(canvas().style.width).toBe('');
+    });
+
+    it('is not drawn on by the finger that comes to move it', () => {
+        inWindow('.open').click();
+        inWindow('.marker').click();
+        at('pointerdown', 10, 10);
+        at('pointermove', 40, 10);
+        at('pointerdown', 90, 90, { pointerId: 2, isPrimary: false });
+        at('pointermove', 60, 10);
+        at('pointerup', 60, 10);
+
+        expect(inWindow('.undo').disabled).toBe(true);
     });
 });

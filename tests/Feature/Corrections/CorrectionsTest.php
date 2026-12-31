@@ -181,10 +181,13 @@ it('tells which page it was and what draws it, and hides from us only the addres
     $this->postJson('/corrections', [...$page, 'way' => 'code', 'combination' => 'ctrl+shift+Enter'])->assertCreated();
     $this->postJson('/corrections', [...$page, 'program' => false])->assertCreated();
     $this->postJson('/corrections', [...$page, 'path' => '/nowhere/7', 'query' => '#7'])->assertCreated();
+    // The key of a private link is its whole secret, letters too; a word of the address stays.
+    $this->postJson('/corrections', [...$page, 'path' => '/en/report/0BK274aHFi35sxeMSrUrlrSyp/recommendations'])->assertCreated();
 
-    [$theirs, $ours, $open, $nowhere] = Correction::query()->orderBy('id')->get()->map(fn ($kept) => $kept->body)->all();
+    [$theirs, $ours, $open, $nowhere, $private] = Correction::query()->orderBy('id')->get()->map(fn ($kept) => $kept->body)->all();
     expect($theirs)->toMatchArray(['path' => '/orders/…', 'query' => '?search=…&page=…', 'route' => 'orders.show', 'action' => CorrectionsController::class.'@script', 'component' => 'Orders/Show', 'browser' => 'Firefox'])
         ->and($theirs)->not->toHaveKey('program')
+        ->and($private['path'])->toBe('/en/report/…/recommendations')
         ->and([$ours['path'], $ours['query']])->toBe(['/orders/1404', '?search=Bondar&page=2#notes'])
         ->and([$open['path'], $open['query']])->toBe(['/orders/1404', '?search=Bondar&page=2#notes'])
         ->and([$nowhere['path'], $nowhere['query'], $nowhere['route'], $nowhere['action']])->toBe(['/nowhere/…', '', '', '']);
@@ -274,6 +277,9 @@ it('gives the script without a cookie, to be kept forever', function () {
 
 it('speaks the language of the page', function () {
     $this->postJson('/corrections/ask', ['way' => 'keys', 'lang' => 'uk'])->assertJsonPath('words.send', 'Надіслати');
+    // A host's translation older than a word of ours: the word is said in English and is never missing.
+    app('translator')->addLines(['corrections.title' => 'Corriger', 'corrections.send' => 'Envoyer'], 'fr', 'larafoundry');
+    $this->postJson('/corrections/ask', ['way' => 'keys', 'lang' => 'fr'])->assertJsonPath('words.send', 'Envoyer')->assertJsonPath('words.crop', 'Crop');
     $this->postJson('/corrections/ask', ['way' => 'keys', 'lang' => 'pl'])->assertJsonPath('words.send', 'Send');
     $this->postJson('/corrections/ask', ['way' => 'keys', 'lang' => '../../x'])->assertJsonPath('words.send', 'Send');
     expect(array_keys(trans('larafoundry::corrections', [], 'uk')))->toBe(array_keys(trans('larafoundry::corrections', [], 'en')));
