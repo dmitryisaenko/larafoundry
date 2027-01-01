@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { combinationOf, openPicture, pictureOf, selected, setUpCorrections, touched } from '../resources/js/corrections.js';
 
-const words = { title: 'Suggest', was: 'Now', proposed: 'Replace with', send: 'Send', close: 'Close', sent: 'Thanks', same: 'Same', failed: 'Failed', many: 'Many', remark: 'What is wrong', message: 'Describe', add: 'Add', add_touch: 'Choose', empty: 'Empty', most: 'Most', unreadable: 'Bad', added: 'Screenshot', edit: 'Edit', marker: 'Marker', marker_how: 'Draw', crop: 'Crop', crop_how: 'Frame', number: 'Number', number_how: 'Press', undo: 'Undo', done: 'Done', tag: 'How soon', normal: 'Normal', important: 'Important', urgent: 'Urgent' };
+const words = { title: 'Suggest', was: 'Now', proposed: 'Replace with', send: 'Send', close: 'Close', sent: 'Thanks', same: 'Same', failed: 'Failed', many: 'Many', offline: 'Offline', again: 'Send again', remark: 'What is wrong', message: 'Describe', add: 'Add', add_touch: 'Choose', empty: 'Empty', most: 'Most', unreadable: 'Bad', added: 'Screenshot', edit: 'Edit', marker: 'Marker', marker_how: 'Draw', crop: 'Crop', crop_how: 'Frame', number: 'Number', number_how: 'Press', undo: 'Undo', done: 'Done', tag: 'How soon', normal: 'Normal', important: 'Important', urgent: 'Urgent' };
 const answer = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
 const settle = () => vi.waitFor(() => expect(fetch).toHaveBeenCalled()).then(() => new Promise((done) => { setTimeout(done, 5); }));
 const opened = () => document.querySelector('[data-corrections-window]')?.shadowRoot.querySelector('dialog') ?? null;
@@ -20,6 +20,7 @@ function select(node, from, to) {
 globalThis.matchMedia ??= () => ({ matches: false });
 HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
 HTMLDialogElement.prototype.close ??= function () { this.open = false; this.dispatchEvent(new Event('close')); };
+Element.prototype.scrollIntoView ??= () => {};
 if (!CSSStyleSheet.prototype.replaceSync) CSSStyleSheet.prototype.replaceSync = () => {};
 setUpCorrections({ at: '/corrections' });
 
@@ -90,7 +91,38 @@ it('asks first, opens the window and sends what was asked for', async () => {
 
     expect(fetch.mock.calls[1][0]).toBe('/corrections');
     expect(sent(1)).toMatchObject({ way: 'keys', was: 'the button', proposed: 'the green button', text_before: 'Press ', lang: 'en', path: '/orders/7', query: '?tab=papers#notes', component: 'Orders/Show', program: false });
-    await vi.waitFor(() => expect(dialog.querySelector('.outcome').textContent).toBe('Thanks'));
+    await vi.waitFor(() => expect(dialog.querySelector('.sent p').textContent).toBe('Thanks'));
+});
+
+it('tells by the whole window that it was sent, and why not, and sends the same again as the same', async () => {
+    select(document.querySelector('p').firstChild, 6, 16);
+    press();
+    await settle();
+    const dialog = opened();
+    const [area, failed] = [dialog.querySelector('textarea'), dialog.querySelector('.failed')];
+    area.value = 'the red button';
+    const outcomes = [new TypeError('Failed to fetch'), answer({}, 500), answer({}, 429), answer({}, 201)];
+    fetch.mockImplementation(async () => { const now = outcomes.shift(); if (now instanceof Error) throw now; return now; });
+    const go = async (button) => { button.click(); await new Promise((done) => { setTimeout(done, 5); }); };
+    expect(failed.hidden).toBe(true);
+
+    await go(dialog.querySelector('.send'));
+    expect([failed.hidden, failed.querySelector('p').textContent, area.value, dialog.querySelector('.send').disabled]).toEqual([false, 'Offline', 'the red button', false]);
+    await go(failed.querySelector('.again'));
+    expect(failed.querySelector('p').textContent).toBe('Failed');
+    area.value = 'the green button'; // another correction by now
+    await go(failed.querySelector('.again'));
+    expect(failed.querySelector('p').textContent).toBe('Many');
+    await go(failed.querySelector('.again'));
+
+    const refs = [1, 2, 3, 4].map((n) => sent(n).ref);
+    expect(refs[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect([refs[0] === refs[1], refs[1] === refs[2], refs[2] === refs[3]]).toEqual([true, false, true]);
+    expect(dialog.querySelector('form')).toBeNull();
+    expect(dialog.querySelector('.sent p').textContent).toBe('Thanks');
+    expect(opened()).not.toBeNull();
+    dialog.querySelector('.sent').click();
+    expect(opened()).toBeNull();
 });
 
 it('shows nothing where it is not allowed', async () => {
@@ -280,11 +312,11 @@ describe('a screenshot', () => {
         expect(written.map(([name]) => name)).toEqual(['drawImage', 'stroke']);
         inWindow('.done').click();
         await vi.waitFor(() => expect(inWindow('.view')).toBeNull());
+        expect(canvas().style.width).toBe('');
 
         inWindow('.send').click();
         await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
         expect(sent(1).pictures).toEqual(['data:image/webp;base64,200x100']);
-        expect(canvas().style.width).toBe('');
     });
 
     it('has a frame that moves as a whole, stays within the picture and is never pulled inside out', () => {

@@ -2,6 +2,7 @@
  * Corrections from the pages (v0.61.0): another wording for a selected text or, with nothing selected, screenshots with
  * a few words. On a computer Ctrl+Enter (Cmd+Enter on a Mac), on a phone three fingers held on the text or beside it.
  * A screenshot opens over the whole screen, where it is marked, cropped and numbered (v0.63.0).
+ * Whether it was sent is told by the whole window, and what was not sent is sent again by one press (v0.66.0).
  *
  * It is loaded by a tag of its own (@larafoundryCorrections, Corrections/Support/CorrectionsOnPage.php) and not from the
  * bundle, so that it is the same on the pages with a bundle and without one. Hence no imports, no build, and a window that
@@ -32,6 +33,8 @@ const NUMBER = { colour: '#d3203f', radius: 15 };
 const FRAME = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
 const GRIP = 30;
 const NARROWEST = 40;
+// How long "sent" stays by itself.
+const THANKS = 3000;
 const FIELDS = 'input, textarea, select, [contenteditable]';
 
 const plain = (text) => text.replace(/\s+/g, ' ');
@@ -133,10 +136,10 @@ function isDark() {
 
 const LOOK = `
 :host { all: initial; }
-dialog { --room: 100dvh; --from: 0px; --ground: #fff; --ink: #17203a; --soft: #56607a; --line: #c9d1e2; --field: #fff; --quiet: #f2f4f9; --main: #2f55c8; --on-main: #fff;
+dialog { --room: 100dvh; --from: 0px; --ground: #fff; --ink: #17203a; --soft: #56607a; --line: #c9d1e2; --field: #fff; --quiet: #f2f4f9; --main: #2f55c8; --on-main: #fff; --good: #1a7f4b; --bad: #c62f3b; --bad-ground: #fdecee;
     box-sizing: border-box; width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(var(--room) - 1.5rem); margin: auto; padding: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px;
     background: var(--ground); color: var(--ink); box-shadow: 0 20px 60px rgb(0 0 0 / .3); font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: start; }
-dialog.dark { --ground: #1b2233; --ink: #eef1f8; --soft: #a9b3c9; --line: #3a4560; --field: #141a28; --quiet: #242d42; --main: #8fb0ff; --on-main: #0d1a3d; color-scheme: dark; }
+dialog.dark { --ground: #1b2233; --ink: #eef1f8; --soft: #a9b3c9; --line: #3a4560; --field: #141a28; --quiet: #242d42; --main: #8fb0ff; --on-main: #0d1a3d; --good: #4cc38a; --bad: #ff8a93; --bad-ground: #43222b; color-scheme: dark; }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 * { box-sizing: border-box; }
 dialog.phone { width: calc(100vw - 1rem); height: calc(var(--room) - 1rem); max-height: none; margin: calc(var(--from) + .5rem) auto 0; }
@@ -155,6 +158,14 @@ button { min-height: 44px; border: 0; border-radius: 10px; font: inherit; color:
 .name, .outcome, .tip { padding: 0; font-size: 15px; color: var(--soft); }
 .outcome { color: var(--ink); }
 .outcome:empty, [hidden] { display: none !important; }
+.failed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; border: 2px solid var(--bad); border-radius: 10px; background: var(--bad-ground); }
+.failed p { flex: 1 1 12rem; font-weight: 600; }
+.again { flex: none; padding: 0 16px; background: var(--bad); color: var(--ground); font-weight: 600; }
+.sent { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 32px 20px 24px; text-align: center; cursor: pointer; }
+.phone .sent { min-height: 100%; }
+.sent svg { width: 88px; height: 88px; fill: none; stroke: var(--good); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.sent p { font-size: 20px; line-height: 1.35; font-weight: 600; }
+.sent button { padding: 0 24px; border: 1px solid var(--line); background: none; }
 .was { max-height: 25dvh; margin-top: 4px; padding: 8px 12px; overflow-y: auto; border-radius: 10px; background: var(--quiet); white-space: pre-line; overflow-wrap: anywhere; }
 .phone .was { max-height: 5.5rem; }
 textarea { display: block; width: 100%; min-height: 9rem; max-height: 45dvh; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font: inherit; font-size: 16px; resize: vertical; field-sizing: content; }
@@ -306,6 +317,21 @@ function ownRoot() {
     return { host, root };
 }
 
+/** It is sent, and the whole window says so instead of what was written. It closes by itself or by a press anywhere. */
+function thank(dialog, form, thanks, closing) {
+    const close = element('button', '', closing);
+    close.type = 'button';
+    const told = element('div', 'sent', drawing('M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z', 'm7.5 12.500 3 3 6-6.500'), element('p', '', thanks), close);
+    told.setAttribute('role', 'alert');
+    told.addEventListener('click', () => dialog.close());
+    // Sent by Ctrl+Enter, the key may still be down.
+    close.addEventListener('keydown', (e) => { if (e.repeat) e.preventDefault(); });
+    form.replaceWith(told);
+    dialog.setAttribute('aria-label', thanks);
+    close.focus();
+    setTimeout(() => dialog.close(), THANKS);
+}
+
 /**
  * @param {{at: string, program: boolean, words: object, title: string, thanks: string, known: boolean, content: Node[], tools?: Node[], collect: () => object|string}} given
  *   `collect` gives what is to be sent, or why there is nothing to send; `tools` stand in the last row, before the sending
@@ -317,9 +343,13 @@ function openWindow({ at, program, words, way, title, thanks, known, content, to
     const page = surroundings(program); // before the window: it may move the page
     const outcome = element('p', 'outcome');
     outcome.setAttribute('role', 'status');
+    const why = element('p');
+    const failed = element('div', 'failed', why, element('button', 'again', words.again)); // its button sends the form, as the one below does
+    failed.hidden = true;
+    failed.setAttribute('role', 'alert');
     const send = element('button', 'send', words.send);
     const soon = known ? tags(words) : null;
-    const form = element('form', '', element('header', '', element('h2', '', title), close), ...content, outcome, ...(soon ? [soon.list] : []), element('div', 'end', ...tools, ...(soon ? [soon.button] : []), send));
+    const form = element('form', '', element('header', '', element('h2', '', title), close), ...content, outcome, failed, ...(soon ? [soon.list] : []), element('div', 'end', ...tools, ...(soon ? [soon.button] : []), send));
     const phone = way.way === 'touch';
     const dialog = element('dialog', [isDark() && 'dark', phone && 'phone'].filter(Boolean).join(' '), form);
     dialog.setAttribute('aria-label', title);
@@ -335,9 +365,12 @@ function openWindow({ at, program, words, way, title, thanks, known, content, to
         e.preventDefault();
         form.requestSubmit(send);
     });
+    // The same sent again - the answer was lost on the way - is one correction and not two.
+    let [ref, last] = [];
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (send.disabled) return;
+        failed.hidden = true;
         const body = collect();
         if (typeof body === 'string') {
             outcome.textContent = body;
@@ -347,14 +380,18 @@ function openWindow({ at, program, words, way, title, thanks, known, content, to
         send.disabled = true;
         outcome.textContent = '';
         const tag = new FormData(form).get('tag');
+        const sent = { ...body, ...page, ...(tag ? { tag } : {}) };
+        const now = JSON.stringify(sent);
+        if (now !== last) [ref, last] = [crypto.randomUUID?.(), now]; // a page without https has none, and goes without
         try {
-            const answer = await post(at, { ...body, ...page, ...(tag ? { tag } : {}) });
+            const answer = await post(at, { ...sent, ...(ref ? { ref } : {}) });
             if (!answer.ok) throw answer;
-            outcome.textContent = thanks;
-            setTimeout(() => dialog.close(), 1200);
-        } catch (failed) { // what is typed stays
-            outcome.textContent = failed.status === 429 ? words.many : words.failed;
+            thank(dialog, form, thanks, words.close);
+        } catch (error) { // what is typed stays
+            why.textContent = { undefined: words.offline, 429: words.many }[error.status] ?? words.failed;
+            failed.hidden = false;
             send.disabled = false;
+            failed.scrollIntoView({ block: 'nearest' });
         }
     });
 

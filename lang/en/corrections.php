@@ -42,7 +42,9 @@ return [
     'urgent' => 'Urgent',
 
     'send' => 'Send',
+    'again' => 'Send again',
     'close' => 'Close',
     'failed' => 'It was not sent. Try once more.',
+    'offline' => 'No connection. What you wrote is still here, send it again.',
     'many' => 'Too many in a row. Try again in a few minutes.',
 ];

@@ -75,6 +75,11 @@ if (await openPicture(picture, { words })) picture.data(); // a data: address of
 Kept, the same `picture` may be opened again, and what was done is still taken back. `words` are those of
 `lang/*/corrections.php`; `next`, `numbered` and `forgotten` tie the numbers to a text of yours.
 
+Whether it went is told by the whole window (v0.66.0): a tick and a few words in place of what was written, for three seconds
+or until a press. When it did not go, a red line says why - no connection, too many in a row, or the server - with a button
+that sends the same again; what was written stays. Sent twice because the answer was lost, it is still one correction: the
+window gives it a `ref`.
+
 There is nothing to build: the script is served by the core at an address that changes with it, so it is the same on the
 pages with a bundle and without one. It stands in a shadow root and brings its own look, light or dark after the page.
 

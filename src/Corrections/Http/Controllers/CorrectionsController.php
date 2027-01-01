@@ -66,14 +66,18 @@ class CorrectionsController
         $body = $what === CorrectionRules::TEXT ? $this->wording($request) : $this->remark($request);
         $known = $may === CorrectionRules::KNOWN;
         $user = $request->user();
+        $ref = $body['ref'] ?? (string) Str::uuid();
+        if (Correction::query()->where('ref', $ref)->exists()) {
+            return response()->json(status: 201); // our answer was lost, and it was sent again; one gone already the console knows by its ref
+        }
         abort_if(Correction::query()->count() >= (int) config('larafoundry-corrections.most', 500), 429);
 
         Correction::query()->create([
-            'ref' => (string) Str::uuid(),
+            'ref' => $ref,
             'user_id' => $user?->getAuthIdentifier(),
             'pictures' => $this->pictures($request, $body),
             'body' => [
-                ...array_map(strval(...), array_diff_key($body, ['pictures' => 0, 'tag' => 0, 'program' => 0])),
+                ...array_map(strval(...), array_diff_key($body, ['ref' => 0, 'pictures' => 0, 'tag' => 0, 'program' => 0])),
                 ...$this->page($request, $body, $known),
                 'who' => $this->rules->who($request),
                 'way' => $way['way'],
@@ -158,6 +162,7 @@ class CorrectionsController
     private function where(): array
     {
         return [
+            'ref' => ['nullable', 'uuid'],
             'path' => ['required', 'string', 'max:500', 'regex:~^/(?!/)~'],
             'query' => ['nullable', 'string', 'max:1000', 'regex:/^[?#]/'],
             'program' => ['nullable', 'boolean'],

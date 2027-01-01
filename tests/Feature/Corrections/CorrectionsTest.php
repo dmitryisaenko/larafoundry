@@ -81,6 +81,19 @@ it('lets a guest correct a text and keeps it until the console takes it', functi
         && json_decode(collect($request->data())->firstWhere('name', 'body')['contents'], true)['ref'] === $kept->ref);
 });
 
+it('takes one sent again for the same, and not for another', function () {
+    $ref = '5b0c1f0e-8a53-4a0e-9d4e-0a8f6f2f7c11';
+    foreach ([1, 2] as $time) { // our first answer was lost on the way
+        $this->postJson('/corrections', [...WORDING, 'ref' => $ref])->assertCreated();
+    }
+    $kept = Correction::query()->sole();
+    expect($kept->ref)->toBe($ref)->and($kept->body)->not->toHaveKey('ref');
+
+    $this->postJson('/corrections', WORDING)->assertCreated(); // a window of an older version says none
+    expect(Correction::query()->count())->toBe(2);
+    $this->postJson('/corrections', [...WORDING, 'ref' => 'mine'])->assertUnprocessable();
+});
+
 it('sends at once when the console answers, after the visitor has been answered', function () {
     consoleAnswers(correctionRules());
 
